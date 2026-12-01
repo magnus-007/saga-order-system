@@ -5,7 +5,7 @@ transaction. They use an orchestrated saga, a transactional outbox and idempoten
 The point of the project is to **prove correctness under failure**, so the failure tests are
 a deliverable.
 
-> Status: **M0 · Foundations** (build skeleton, secure local infrastructure, CI). See
+> Status: **M1 · Domains and APIs** (order, stock and payment APIs and rules; no messaging yet). See
 > [the milestones](#milestones).
 
 ## Quick start
@@ -66,7 +66,8 @@ curl --cacert deploy/certs/ca.crt https://localhost:8443/realms/saga/protocol/op
 ```
 pom.xml               parent: versions and plugins (ADR-0002)
 common/messaging      envelope, JSON schemas, outbox, relay, inbox, DLQ     (M2)
-common/test-support   Testcontainers base classes                          (M1)
+common/test-support   TLS Postgres, HTTPS and signed-JWT test fixtures
+common/web-security   shared Keycloak JWT validation and problem+json errors
 order-service         public API, order domain, saga orchestrator
 inventory-service     stock and reservations
 payment-service       payments, fake provider
@@ -88,13 +89,15 @@ nothing else, and ArchUnit tests enforce this.
 - [ADR-0002](docs/adr/0002-pin-versions.md): pinned versions
 - [ADR-0003](docs/adr/0003-m0-open-decisions.md): M0 open decisions (licence, hosting, stretch goal)
 - [ADR-0004](docs/adr/0004-local-infrastructure-security.md): how the local stack meets the security rules (*proposed*)
+- [ADR-0005](docs/adr/0005-refund-payment-carries-amount.md): `RefundPayment` carries the order amount
+- [ADR-0006](docs/adr/0006-m1-implementation-choices.md): M1 implementation choices (*proposed*)
 
 ## Milestones
 
 | | Milestone | State |
 |---|---|---|
-| M0 | Foundations | in progress |
-| M1 | Domains and APIs, no messaging | |
+| M0 | Foundations | done |
+| M1 | Domains and APIs, no messaging | in review |
 | M2 | Messaging backbone | |
 | M3 | Orchestrator and compensations | |
 | M4 | Failure testing and invariants | |

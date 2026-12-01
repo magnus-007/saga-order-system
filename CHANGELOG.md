@@ -4,6 +4,23 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Added — M1 Domains and APIs
+- Flyway baselines for orders_db, inventory_db and payments_db (spec section 5); the runtime
+  user cannot update or delete `saga_step_log`.
+- order-service: `POST`/`GET /api/v1/orders` (JWT, scope `orders:write`, idempotency keys,
+  validation, 16 KB body limit, 10 orders/minute per customer) and `PUT /admin/v1/catalog/{sku}`.
+  Placing an order stores a `PENDING` order and its saga row.
+- inventory-service: `PUT`/`GET /admin/v1/stock/{sku}`; reservation rules (all-or-nothing
+  reserve, release, commit, tombstones) with row locks in SKU order.
+- payment-service: fake provider (`tok_ok`, `tok_decline`, `tok_slow`); charge, refund and
+  void rules; `GET /admin/v1/payments/{orderId}`.
+- `common/web-security` (shared JWT validation, problem+json errors) and test support (TLS
+  Postgres with the real init script, HTTPS, signed test JWTs).
+- ADR-0005 (`RefundPayment` carries `amountMinor` and `currency`), ADR-0006 (M1 choices).
+
+### Fixed
+- CI: gitleaks needs `pull-requests: read` to scan pull-request commits.
+
 ### Added — M0 Foundations
 - Maven multi-module skeleton (Java 21, Spring Boot 4.2.0) with ArchUnit layer rules per service.
 - Local stack in Docker Compose: Postgres 18 (TLS only, one database and three users per
