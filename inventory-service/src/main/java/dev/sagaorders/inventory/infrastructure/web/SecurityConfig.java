@@ -6,6 +6,7 @@ import dev.sagaorders.websecurity.KeycloakJwt;
 import dev.sagaorders.websecurity.ManagementSecurity;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -37,7 +38,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(JwtSecurityProperties props) {
-        return KeycloakJwt.decoder(props);
+    JwtDecoder jwtDecoder(JwtSecurityProperties props, SslBundles bundles) {
+        return KeycloakJwt.decoder(props, bundles);
     }
 }

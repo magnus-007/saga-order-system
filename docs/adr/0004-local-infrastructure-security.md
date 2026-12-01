@@ -1,6 +1,6 @@
 # ADR-0004: How the local infrastructure meets the security rules
 
-- Status: proposed — needs owner review (points 5 and 6 interpret the spec)
+- Status: accepted (owner, 2026-12-01: plain telemetry hops inside the Compose network are acceptable)
 - Date: 2026-11-30
 
 ## Context
@@ -28,7 +28,7 @@ hard-coded credentials, "not even for dev". Several off-the-shelf defaults break
 6. **Telemetry:** the OTel Collector → Jaeger hop and the Prometheus/Grafana scrapes are
    plain HTTP/gRPC on the internal Compose network; their UIs bind to 127.0.0.1. The spec's
    "every hop encrypted" lists the edge, Kafka and Postgres, and is silent on telemetry.
-   **Owner to confirm** this is acceptable, or ask for TLS on these hops too.
+   Accepted by the owner on 2026-12-01.
 
 ## Consequences
 `scripts/check-no-plaintext.sh` enforces points 3 and 4 statically in CI and live after

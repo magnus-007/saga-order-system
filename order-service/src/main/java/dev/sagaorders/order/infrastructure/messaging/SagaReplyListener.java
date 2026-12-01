@@ -18,7 +18,7 @@ class SagaReplyListener {
         this.orchestrator = orchestrator;
     }
 
-    @KafkaListener(id = "saga-replies", topics = Topics.SAGA_REPLIES)
+    @KafkaListener(id = "saga-replies", idIsGroup = false, topics = Topics.SAGA_REPLIES)
     void on(String message, Acknowledgment ack) {
         processor.process(message, ack, orchestrator::handle);
     }

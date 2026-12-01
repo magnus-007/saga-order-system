@@ -23,6 +23,10 @@ spring:
           keystore:
             certificate: ${EDGE_TLS_CERT:file:/certs/inventory-service.crt}
             private-key: ${EDGE_TLS_KEY:file:/certs/inventory-service.key}
+        # Trusts the dev CA only: Keycloak's JWK endpoint and the Kafka broker. PEM, so no password.
+        internal:
+          truststore:
+            certificate: ${INTERNAL_CA_CERT:file:/certs/ca.crt}
   mvc:
     problemdetails:
       enabled: true
@@ -32,9 +36,7 @@ spring:
     security:
       protocol: SASL_SSL
     ssl:
-      trust-store-location: ${KAFKA_TRUSTSTORE:file:/certs/truststore.p12}
-      trust-store-password: ${TLS_STORE_PASSWORD}
-      trust-store-type: PKCS12
+      bundle: internal
     properties:
       sasl.mechanism: SCRAM-SHA-512
       sasl.jaas.config: org.apache.kafka.common.security.scram.ScramLoginModule required username="inventory-service" password="${KAFKA_INVENTORY_SERVICE_PASSWORD}";
@@ -65,6 +67,7 @@ saga:
     issuer: ${OIDC_ISSUER:https://localhost:8443/realms/saga}
     jwk-set-uri: ${OIDC_JWK_SET_URI:https://keycloak:8443/realms/saga/protocol/openid-connect/certs}
     audience: inventory-api
+    jwk-ssl-bundle: internal
 
 # Health and metrics on a separate HTTPS port (same certificate) never published outside the
 # Compose network; only health and prometheus are exposed (ADR-0009).

@@ -1,0 +1,9 @@
+# Failure-matrix row 5: every outbox message is published twice. Used only by chaos-tests:
+#   docker compose -f docker-compose.yml -f docker-compose.duplicate.yml up -d <services>
+services:
+  order-service:
+    environment: { SAGA_MESSAGING_TEST_DUPLICATE_PUBLISH: "true" }
+  inventory-service:
+    environment: { SAGA_MESSAGING_TEST_DUPLICATE_PUBLISH: "true" }
+  payment-service:
+    environment: { SAGA_MESSAGING_TEST_DUPLICATE_PUBLISH: "true" }

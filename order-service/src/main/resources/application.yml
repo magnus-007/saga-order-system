@@ -31,6 +31,10 @@ spring:
           keystore:
             certificate: ${EDGE_TLS_CERT:file:/certs/order-service.crt}
             private-key: ${EDGE_TLS_KEY:file:/certs/order-service.key}
+        # Trusts the dev CA only: Keycloak's JWK endpoint and the Kafka broker. PEM, so no password.
+        internal:
+          truststore:
+            certificate: ${INTERNAL_CA_CERT:file:/certs/ca.crt}
   mvc:
     problemdetails:
       enabled: true
@@ -40,9 +44,7 @@ spring:
     security:
       protocol: SASL_SSL
     ssl:
-      trust-store-location: ${KAFKA_TRUSTSTORE:file:/certs/truststore.p12}
-      trust-store-password: ${TLS_STORE_PASSWORD}
-      trust-store-type: PKCS12
+      bundle: internal
     properties:
       sasl.mechanism: SCRAM-SHA-512
       sasl.jaas.config: org.apache.kafka.common.security.scram.ScramLoginModule required username="order-service" password="${KAFKA_ORDER_SERVICE_PASSWORD}";
@@ -73,6 +75,7 @@ saga:
     issuer: ${OIDC_ISSUER:https://localhost:8443/realms/saga}
     jwk-set-uri: ${OIDC_JWK_SET_URI:https://keycloak:8443/realms/saga/protocol/openid-connect/certs}
     audience: order-api
+    jwk-ssl-bundle: internal
   orders:
     max-body-bytes: 16384
     rate-limit-per-minute: 10

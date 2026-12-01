@@ -18,7 +18,7 @@ class PaymentCommandListener {
         this.handler = handler;
     }
 
-    @KafkaListener(id = "payment-commands", topics = Topics.PAYMENT_COMMANDS)
+    @KafkaListener(id = "payment-commands", idIsGroup = false, topics = Topics.PAYMENT_COMMANDS)
     void on(String message, Acknowledgment ack) {
         processor.process(message, ack, handler::handle);
     }

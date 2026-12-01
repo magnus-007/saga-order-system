@@ -7,6 +7,34 @@ x-hardening: &hardening
   security_opt: ["no-new-privileges:true"]
   restart: unless-stopped
 
+# Shared by the three services. Secrets come from deploy/.env; trust is the dev CA as a PEM file.
+x-service: &service
+  <<: *hardening
+  build:
+    context: ..
+    dockerfile: deploy/service.Dockerfile
+  user: "10001:10001"
+  read_only: true
+  tmpfs: [/tmp]
+  depends_on:
+    postgres: { condition: service_healthy }
+    keycloak: { condition: service_healthy }
+    kafka-init: { condition: service_completed_successfully }
+    otel-collector: { condition: service_started }
+
+x-service-env: &service-env
+  OIDC_ISSUER: https://localhost:8443/realms/saga
+  OIDC_JWK_SET_URI: https://keycloak:8443/realms/saga/protocol/openid-connect/certs
+  INTERNAL_CA_CERT: file:/certs/ca.crt
+  # Failure-matrix row 5 only: deploy/docker-compose.duplicate.yml sets this to true.
+  SAGA_MESSAGING_TEST_DUPLICATE_PUBLISH: "false"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+  # The outbox relay polls every 200 ms; tracing each poll would bury the saga traces.
+  OTEL_INSTRUMENTATION_SPRING_SCHEDULING_ENABLED: "false"
+
 services:
   postgres:
     <<: *hardening
@@ -141,6 +169,7 @@ services:
     image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./certs/ca.crt:/etc/prometheus/ca.crt:ro
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
     healthcheck:
@@ -169,6 +198,93 @@ services:
       interval: 10s
       timeout: 3s
       retries: 12
+
+  order-service:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: deploy/service.Dockerfile
+      args: { SERVICE: order-service }
+    image: saga/order-service:dev
+    environment:
+      <<: *service-env
+      OTEL_SERVICE_NAME: order-service
+      ORDER_DB_URL: jdbc:postgresql://postgres:5432/orders_db?sslmode=verify-full&sslrootcert=/certs/ca.crt
+      ORDER_DB_APP_PASSWORD: ${ORDER_DB_APP_PASSWORD:?}
+      ORDER_DB_MIGRATOR_PASSWORD: ${ORDER_DB_MIGRATOR_PASSWORD:?}
+      KAFKA_ORDER_SERVICE_PASSWORD: ${KAFKA_ORDER_SERVICE_PASSWORD:?}
+      EDGE_TLS_CERT: file:/certs/order-service.crt
+      EDGE_TLS_KEY: file:/certs/order-service.key
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/order-service.crt:/certs/order-service.crt:ro
+      - ./certs/order-service.key:/certs/order-service.key:ro
+    # API over HTTPS on the host's loopback only; the management port (8081) is never published.
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/certs/ca.crt", "https://localhost:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  inventory-service:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: deploy/service.Dockerfile
+      args: { SERVICE: inventory-service }
+    image: saga/inventory-service:dev
+    environment:
+      <<: *service-env
+      OTEL_SERVICE_NAME: inventory-service
+      INVENTORY_DB_URL: jdbc:postgresql://postgres:5432/inventory_db?sslmode=verify-full&sslrootcert=/certs/ca.crt
+      INVENTORY_DB_APP_PASSWORD: ${INVENTORY_DB_APP_PASSWORD:?}
+      INVENTORY_DB_MIGRATOR_PASSWORD: ${INVENTORY_DB_MIGRATOR_PASSWORD:?}
+      KAFKA_INVENTORY_SERVICE_PASSWORD: ${KAFKA_INVENTORY_SERVICE_PASSWORD:?}
+      EDGE_TLS_CERT: file:/certs/inventory-service.crt
+      EDGE_TLS_KEY: file:/certs/inventory-service.key
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/inventory-service.crt:/certs/inventory-service.crt:ro
+      - ./certs/inventory-service.key:/certs/inventory-service.key:ro
+    # API over HTTPS on the host's loopback only; the management port (8081) is never published.
+    ports: ["127.0.0.1:8082:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/certs/ca.crt", "https://localhost:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  payment-service:
+    <<: *service
+    build:
+      context: ..
+      dockerfile: deploy/service.Dockerfile
+      args: { SERVICE: payment-service }
+    image: saga/payment-service:dev
+    environment:
+      <<: *service-env
+      OTEL_SERVICE_NAME: payment-service
+      PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/payments_db?sslmode=verify-full&sslrootcert=/certs/ca.crt
+      PAYMENT_DB_APP_PASSWORD: ${PAYMENT_DB_APP_PASSWORD:?}
+      PAYMENT_DB_MIGRATOR_PASSWORD: ${PAYMENT_DB_MIGRATOR_PASSWORD:?}
+      KAFKA_PAYMENT_SERVICE_PASSWORD: ${KAFKA_PAYMENT_SERVICE_PASSWORD:?}
+      EDGE_TLS_CERT: file:/certs/payment-service.crt
+      EDGE_TLS_KEY: file:/certs/payment-service.key
+    volumes:
+      - ./certs/ca.crt:/certs/ca.crt:ro
+      - ./certs/payment-service.crt:/certs/payment-service.crt:ro
+      - ./certs/payment-service.key:/certs/payment-service.key:ro
+    # API over HTTPS on the host's loopback only; the management port (8081) is never published.
+    ports: ["127.0.0.1:8083:8080"]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "--cacert", "/certs/ca.crt", "https://localhost:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
 
 volumes:
   pgdata:

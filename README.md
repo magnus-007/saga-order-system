@@ -5,7 +5,8 @@ transaction. They use an orchestrated saga, a transactional outbox and idempoten
 The point of the project is to **prove correctness under failure**, so the failure tests are
 a deliverable.
 
-> Status: **M1 · Domains and APIs** (order, stock and payment APIs and rules; no messaging yet). See
+> Status: **M2 · Messaging backbone** (happy path over Kafka with outbox, inbox and DLQ; one trace
+> across all three services). See
 > [the milestones](#milestones).
 
 ## Quick start
@@ -23,17 +24,23 @@ colima start --cpu 4 --memory 8
 The project must live outside `~/Downloads`, `~/Documents` and `~/Desktop`. macOS blocks the
 Docker VM from reading those folders.
 
-One command brings the stack up healthy. It generates secrets and dev certificates on first
-run, then runs the no-PLAINTEXT check:
+One command brings the stack up healthy: it generates secrets and dev certificates on first
+run, builds the three service images, starts everything and runs the no-PLAINTEXT check.
 
 ```bash
 deploy/up.sh
 ```
 
-Build and test:
+Build and test (unit and service tests; needs Docker for Postgres):
 
 ```bash
 mvn verify
+```
+
+End-to-end tests and failure-matrix scenarios run against the running stack:
+
+```bash
+mvn -q -DskipTests install && mvn -Pe2e -pl chaos-tests verify
 ```
 
 Tear down (`-v` also deletes the data volumes):
@@ -44,6 +51,9 @@ docker compose -f deploy/docker-compose.yml down -v
 
 | Component | Where | Notes |
 |---|---|---|
+| Orders API | https://localhost:8080 | public API and catalog admin; trust `deploy/certs/ca.crt` |
+| Inventory admin | https://localhost:8082 | `PUT/GET /admin/v1/stock/{sku}` (role `admin`) |
+| Payment admin | https://localhost:8083 | `GET /admin/v1/payments/{orderId}` (role `admin`) |
 | Keycloak | https://localhost:8443 | realm `saga`, client `demo-cli`; trust `deploy/certs/ca.crt` |
 | Kafka | localhost:9094 | SASL_SSL with SCRAM-SHA-512 only |
 | Postgres | localhost:5432 | TLS only; `orders_db`, `inventory_db`, `payments_db` |
@@ -65,14 +75,14 @@ curl --cacert deploy/certs/ca.crt https://localhost:8443/realms/saga/protocol/op
 
 ```
 pom.xml               parent: versions and plugins (ADR-0002)
-common/messaging      envelope, JSON schemas, outbox, relay, inbox, DLQ     (M2)
+common/messaging      envelope, JSON Schemas, outbox writer and relay, inbox, DLQ
 common/test-support   TLS Postgres, HTTPS and signed-JWT test fixtures
 common/web-security   shared Keycloak JWT validation and problem+json errors
 order-service         public API, order domain, saga orchestrator
 inventory-service     stock and reservations
 payment-service       payments, fake provider
 invariant-checker     cross-service invariant CLI                          (M4)
-chaos-tests           failure-matrix scenarios                             (M4)
+chaos-tests           end-to-end tests and failure-matrix scenarios (-Pe2e)
 load-tests            k6 scripts                                           (M5)
 deploy/               Compose stack, Kafka/Postgres/Keycloak/OTel config, scripts
 docs/adr              architecture decision records
@@ -88,18 +98,21 @@ nothing else, and ArchUnit tests enforce this.
 - [ADR-0001](docs/adr/0001-record-architecture-decisions.md): record architecture decisions
 - [ADR-0002](docs/adr/0002-pin-versions.md): pinned versions
 - [ADR-0003](docs/adr/0003-m0-open-decisions.md): M0 open decisions (licence, hosting, stretch goal)
-- [ADR-0004](docs/adr/0004-local-infrastructure-security.md): how the local stack meets the security rules (*proposed*)
+- [ADR-0004](docs/adr/0004-local-infrastructure-security.md): how the local stack meets the security rules
 - [ADR-0005](docs/adr/0005-refund-payment-carries-amount.md): `RefundPayment` carries the order amount
 - [ADR-0006](docs/adr/0006-m1-implementation-choices.md): M1 implementation choices (*proposed*)
 - [ADR-0007](docs/adr/0007-exclude-test-support-from-dependency-scan.md): test-support excluded from the OWASP dependency scan
+- [ADR-0008](docs/adr/0008-outbox-trace-parent.md): the outbox stores the W3C traceparent
+- [ADR-0009](docs/adr/0009-management-port.md): health and metrics on an internal management port
+- [ADR-0010](docs/adr/0010-m2-implementation-choices.md): M2 implementation choices (*proposed*)
 
 ## Milestones
 
 | | Milestone | State |
 |---|---|---|
 | M0 | Foundations | done |
-| M1 | Domains and APIs, no messaging | in review |
-| M2 | Messaging backbone | |
+| M1 | Domains and APIs, no messaging | done |
+| M2 | Messaging backbone | in review |
 | M3 | Orchestrator and compensations | |
 | M4 | Failure testing and invariants | |
 | M5 | Observability and load | |

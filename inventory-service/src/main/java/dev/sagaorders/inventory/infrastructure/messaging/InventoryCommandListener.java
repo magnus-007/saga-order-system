@@ -18,7 +18,7 @@ class InventoryCommandListener {
         this.handler = handler;
     }
 
-    @KafkaListener(id = "inventory-commands", topics = Topics.INVENTORY_COMMANDS)
+    @KafkaListener(id = "inventory-commands", idIsGroup = false, topics = Topics.INVENTORY_COMMANDS)
     void on(String message, Acknowledgment ack) {
         processor.process(message, ack, handler::handle);
     }
