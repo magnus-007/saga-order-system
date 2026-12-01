@@ -26,6 +26,10 @@ jobs:
 
   gitleaks:
     runs-on: ubuntu-latest
+    # On pull_request events the action lists the PR's commits via the API, which needs this.
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,10 +47,23 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
+      # The NVD database is ~300k CVEs; caching it turns a full download into a delta update.
+      - name: Cache NVD data
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/owasp/dependency-check-data
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
       - name: OWASP dependency-check (fails on CVSS >= 7)
-        run: mvn -B -Psecurity -DskipTests verify
+        run: |
+          # An unset secret arrives as an empty string, which the NVD client rejects as an
+          # invalid key. Unset it so the plugin falls back to the slower anonymous API.
+          if [ -z "$NVD_API_KEY" ]; then
+            echo "::warning::NVD_API_KEY secret is not set; using the rate-limited anonymous NVD API"
+            unset NVD_API_KEY
+          fi
+          mvn -B -Psecurity -DskipTests verify
         env:
-          # Optional but strongly recommended: without a key the NVD download is very slow.
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
 
   trivy:
