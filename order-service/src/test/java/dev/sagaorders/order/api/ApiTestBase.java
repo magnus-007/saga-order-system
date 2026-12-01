@@ -24,20 +24,26 @@ import org.springframework.test.context.DynamicPropertySource;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(ApiTestBase.TestKeys.class)
-abstract class ApiTestBase {
+public abstract class ApiTestBase {
 
-    static final String AUDIENCE = "order-api";
+    public static final String AUDIENCE = "order-api";
 
     @LocalServerPort
-    int port;
+    protected int port;
 
-    ApiClient api;
+    protected ApiClient api;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         ServicePostgres.register(registry, "order");
         TestTls.register(registry);
         registry.add("saga.security.issuer", () -> TestJwt.ISSUER);
+        // No broker in service tests: listeners and relay stay off; handlers are called directly.
+        registry.add("spring.kafka.listener.auto-startup", () -> "false");
+        registry.add("saga.messaging.relay.enabled", () -> "false");
+        registry.add("TLS_STORE_PASSWORD", () -> "unused-in-tests");
+        registry.add("KAFKA_ORDER_SERVICE_PASSWORD", () -> "unused-in-tests");
+        registry.add("management.server.port", () -> "0");
     }
 
     @BeforeEach

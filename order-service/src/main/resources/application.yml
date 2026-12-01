@@ -34,6 +34,30 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    # SASL_SSL only, one SCRAM identity per service (spec section 10); ACLs live in deploy/kafka.
+    security:
+      protocol: SASL_SSL
+    ssl:
+      trust-store-location: ${KAFKA_TRUSTSTORE:file:/certs/truststore.p12}
+      trust-store-password: ${TLS_STORE_PASSWORD}
+      trust-store-type: PKCS12
+    properties:
+      sasl.mechanism: SCRAM-SHA-512
+      sasl.jaas.config: org.apache.kafka.common.security.scram.ScramLoginModule required username="order-service" password="${KAFKA_ORDER_SERVICE_PASSWORD}";
+      ssl.endpoint.identification.algorithm: https
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      # Offsets are committed by hand, after the database transaction (spec section 9).
+      ack-mode: manual_immediate
 
 server:
   port: 8080
@@ -52,3 +76,18 @@ saga:
   orders:
     max-body-bytes: 16384
     rate-limit-per-minute: 10
+
+# Health and metrics on a separate HTTPS port (same certificate) never published outside the
+# Compose network; only health and prometheus are exposed (ADR-0009).
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

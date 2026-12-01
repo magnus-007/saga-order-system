@@ -57,7 +57,7 @@ public class OutboxRelay {
     }
 
     /** Returns how many rows were published. */
-    int publishBatch() {
+    public int publishBatch() {
         List<Row> rows = jdbc.sql("""
                         SELECT id, topic, message_key, payload::text, trace_parent FROM outbox
                         WHERE published_at IS NULL
