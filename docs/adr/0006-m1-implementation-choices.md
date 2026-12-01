@@ -1,6 +1,6 @@
 # ADR-0006: M1 implementation choices
 
-- Status: proposed (owner to review); point 8 resolved by ADR-0009
+- Status: accepted (owner, 2026-12-01); point 8 resolved by ADR-0009
 - Date: 2026-12-01
 
 ## Context

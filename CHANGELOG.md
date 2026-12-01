@@ -4,6 +4,9 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Changed
+- ADR-0006 (M1 choices) and ADR-0010 (M2 choices) accepted by the owner.
+
 ### Added — M2 Messaging backbone
 - `common/messaging`: envelope, JSON Schemas for all 14 message types (validated on produce
   and consume), transactional outbox writer and relay (200 ms, `FOR UPDATE SKIP LOCKED`,
