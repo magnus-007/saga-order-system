@@ -17,7 +17,13 @@ public interface OrderRepository {
     Optional<OrderForSaga> findForSaga(UUID orderId);
 
     /** Sets the final status once the saga ends (CONFIRMED or CANCELLED). */
-    void updateStatus(UUID orderId, OrderStatus status, String cancelReason);
+    void updateStatus(UUID orderId, OrderStatus status);
+
+    /**
+     * Records why the saga is cancelling when compensation starts; the order stays PENDING
+     * until compensation finishes, then becomes CANCELLED with this reason.
+     */
+    void recordCancelReason(UUID orderId, String reason);
 
     /** Newest first; {@code before} is the keyset cursor (exclusive), may be null. */
     List<OrderView> listForCustomer(String customerId, OrderStatus status, UUID before, int limit);

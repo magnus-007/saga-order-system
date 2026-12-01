@@ -5,7 +5,6 @@ import dev.sagaorders.order.application.OrderForSaga;
 import dev.sagaorders.order.application.OrderRepository;
 import dev.sagaorders.order.application.OrderView;
 import dev.sagaorders.order.domain.OrderStatus;
-import dev.sagaorders.order.domain.SagaState;
 import jakarta.persistence.EntityManager;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -34,10 +33,8 @@ class JpaOrderRepository implements OrderRepository {
                 .toList();
         em.persist(new OrderEntity(order.orderId(), order.customerId(), OrderStatus.PENDING.name(),
                 order.priced().currency(), order.priced().totalMinor(), order.paymentToken(), now, items));
-        // M1 records the saga at its first state; M2 adds the ReserveStock outbox row and deadline.
-        em.persist(new SagaInstanceEntity(order.sagaId(), order.orderId(), SagaState.RESERVING_STOCK.name(), now));
-        em.persist(new SagaStepLogEntity(order.sagaId(), null, SagaState.RESERVING_STOCK.name(), null,
-                "ORDER_PLACED", now));
+        // The saga row (written with JDBC) references this order, so it must reach the database first.
+        em.flush();
     }
 
     @Override
@@ -48,13 +45,20 @@ class JpaOrderRepository implements OrderRepository {
     @Override
     public Optional<OrderForSaga> findForSaga(UUID orderId) {
         return Optional.ofNullable(em.find(OrderEntity.class, orderId)).map(e -> new OrderForSaga(e.getId(),
-                e.getCurrency(), e.getTotalMinor(), e.getPaymentToken(),
+                e.getCurrency(), e.getTotalMinor(), e.getPaymentToken(), e.getCancelReason(),
                 e.getItems().stream().map(i -> new OrderForSaga.Line(i.getSku(), i.getQuantity())).toList()));
     }
 
     @Override
-    public void updateStatus(UUID orderId, OrderStatus status, String cancelReason) {
-        em.find(OrderEntity.class, orderId).finish(status.name(), cancelReason, Instant.now());
+    public void updateStatus(UUID orderId, OrderStatus status) {
+        OrderEntity order = em.find(OrderEntity.class, orderId);
+        order.finish(status.name(), order.getCancelReason(), Instant.now());
+    }
+
+    @Override
+    public void recordCancelReason(UUID orderId, String reason) {
+        OrderEntity order = em.find(OrderEntity.class, orderId);
+        order.finish(order.getStatus(), reason, Instant.now());
     }
 
     @Override

@@ -5,8 +5,8 @@ transaction. They use an orchestrated saga, a transactional outbox and idempoten
 The point of the project is to **prove correctness under failure**, so the failure tests are
 a deliverable.
 
-> Status: **M2 · Messaging backbone** (happy path over Kafka with outbox, inbox and DLQ; one trace
-> across all three services). See
+> Status: **M3 · Orchestrator and compensations** (full saga with compensations and timeouts;
+> failure-matrix rows 1–5 and 10–12 automated). See
 > [the milestones](#milestones).
 
 ## Quick start
@@ -105,6 +105,7 @@ nothing else, and ArchUnit tests enforce this.
 - [ADR-0008](docs/adr/0008-outbox-trace-parent.md): the outbox stores the W3C traceparent
 - [ADR-0009](docs/adr/0009-management-port.md): health and metrics on an internal management port
 - [ADR-0010](docs/adr/0010-m2-implementation-choices.md): M2 implementation choices
+- [ADR-0011](docs/adr/0011-m3-implementation-choices.md): M3 implementation choices (*proposed*)
 
 ## Milestones
 
@@ -113,7 +114,7 @@ nothing else, and ArchUnit tests enforce this.
 | M0 | Foundations | done |
 | M1 | Domains and APIs, no messaging | done |
 | M2 | Messaging backbone | done |
-| M3 | Orchestrator and compensations | |
+| M3 | Orchestrator and compensations | in review |
 | M4 | Failure testing and invariants | |
 | M5 | Observability and load | |
 | M6 | Write-up and polish | |

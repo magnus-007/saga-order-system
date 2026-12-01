@@ -4,6 +4,18 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Added — M3 Orchestrator and compensations
+- Full saga state machine (spec section 8) with an exhaustive state × input test; the charge is
+  the pivot.
+- Compensations: release stock, refund or void payment; cancel reasons recorded on the order.
+- Timeout sweeper (every second, database clock, `FOR UPDATE SKIP LOCKED`): two re-sends then
+  compensate before the pivot; after it, backoff capped at 5 minutes, never giving up, alert
+  from the 10th re-send. Re-sends republish the original message. `saga_timeouts_total` metric.
+- `GET /admin/v1/sagas/{orderId}`: saga state and full step log (role `admin`).
+- End-to-end tests for failure-matrix rows 1–4 and 10–12, with a test profile for short
+  timeouts (`deploy/docker-compose.test.yml`).
+- ADR-0011.
+
 ### Changed
 - ADR-0006 (M1 choices) and ADR-0010 (M2 choices) accepted by the owner.
 

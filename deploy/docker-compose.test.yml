@@ -1,0 +1,19 @@
+# End-to-end test profile, applied by chaos-tests on top of docker-compose.yml. Never used for
+# a normal run. Shorter waits keep timeout scenarios to seconds instead of minutes; the ratios
+# that matter are kept (a tok_slow charge outlasts all re-sends of its step).
+#   step timeout 8 s  -> a step gives up after 3 x 8 s = 24 s
+#   tok_slow 40 s     -> the charge succeeds after the saga gave up (failure-matrix row 4)
+#   rate limit 600/min -> failure-matrix row 11 places 50 orders at once
+services:
+  order-service:
+    environment:
+      SAGA_STACK_PROFILE: test
+      SAGA_TIMEOUTS_DEFAULT: PT8S
+      SAGA_ORDERS_RATE_LIMIT_PER_MINUTE: "600"
+  inventory-service:
+    environment:
+      SAGA_STACK_PROFILE: test
+  payment-service:
+    environment:
+      SAGA_STACK_PROFILE: test
+      FAKE_PROVIDER_SLOW_DELAY: PT40S
