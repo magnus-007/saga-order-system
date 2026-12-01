@@ -100,11 +100,11 @@ nothing else, and ArchUnit tests enforce this.
 - [ADR-0003](docs/adr/0003-m0-open-decisions.md): M0 open decisions (licence, hosting, stretch goal)
 - [ADR-0004](docs/adr/0004-local-infrastructure-security.md): how the local stack meets the security rules
 - [ADR-0005](docs/adr/0005-refund-payment-carries-amount.md): `RefundPayment` carries the order amount
-- [ADR-0006](docs/adr/0006-m1-implementation-choices.md): M1 implementation choices (*proposed*)
+- [ADR-0006](docs/adr/0006-m1-implementation-choices.md): M1 implementation choices
 - [ADR-0007](docs/adr/0007-exclude-test-support-from-dependency-scan.md): test-support excluded from the OWASP dependency scan
 - [ADR-0008](docs/adr/0008-outbox-trace-parent.md): the outbox stores the W3C traceparent
 - [ADR-0009](docs/adr/0009-management-port.md): health and metrics on an internal management port
-- [ADR-0010](docs/adr/0010-m2-implementation-choices.md): M2 implementation choices (*proposed*)
+- [ADR-0010](docs/adr/0010-m2-implementation-choices.md): M2 implementation choices
 
 ## Milestones
 
@@ -112,7 +112,7 @@ nothing else, and ArchUnit tests enforce this.
 |---|---|---|
 | M0 | Foundations | done |
 | M1 | Domains and APIs, no messaging | done |
-| M2 | Messaging backbone | in review |
+| M2 | Messaging backbone | done |
 | M3 | Orchestrator and compensations | |
 | M4 | Failure testing and invariants | |
 | M5 | Observability and load | |
