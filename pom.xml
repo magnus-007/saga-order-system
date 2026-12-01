@@ -29,6 +29,7 @@
   <modules>
     <module>common/messaging</module>
     <module>common/test-support</module>
+    <module>common/web-security</module>
     <module>order-service</module>
     <module>inventory-service</module>
     <module>payment-service</module>
@@ -67,6 +68,11 @@
       <dependency>
         <groupId>dev.sagaorders</groupId>
         <artifactId>test-support</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>dev.sagaorders</groupId>
+        <artifactId>web-security</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

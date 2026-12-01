@@ -3,3 +3,52 @@ spring:
     name: order-service
   main:
     banner-mode: off
+  threads:
+    virtual:
+      enabled: true
+  # Runtime user: DML only. Secrets come from the environment (deploy/.env), never defaults.
+  datasource:
+    url: ${ORDER_DB_URL:jdbc:postgresql://postgres:5432/orders_db?sslmode=verify-full&sslrootcert=/certs/ca.crt}
+    username: ${ORDER_DB_APP_USER:order_app}
+    password: ${ORDER_DB_APP_PASSWORD}
+  # Flyway connects as the schema owner, a separate user from the runtime one (spec section 10).
+  flyway:
+    url: ${spring.datasource.url}
+    user: ${ORDER_DB_MIGRATOR_USER:order_migrator}
+    password: ${ORDER_DB_MIGRATOR_PASSWORD}
+    placeholders:
+      appRole: ${spring.datasource.username}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  ssl:
+    bundle:
+      pem:
+        edge:
+          keystore:
+            certificate: ${EDGE_TLS_CERT:file:/certs/order-service.crt}
+            private-key: ${EDGE_TLS_KEY:file:/certs/order-service.key}
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8080
+  # HTTPS only: there is no plain-HTTP connector (spec sections 3 and 14).
+  ssl:
+    bundle: edge
+  error:
+    include-message: never
+    include-stacktrace: never
+
+saga:
+  security:
+    issuer: ${OIDC_ISSUER:https://localhost:8443/realms/saga}
+    jwk-set-uri: ${OIDC_JWK_SET_URI:https://keycloak:8443/realms/saga/protocol/openid-connect/certs}
+    audience: order-api
+  orders:
+    max-body-bytes: 16384
+    rate-limit-per-minute: 10
