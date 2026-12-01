@@ -1,7 +1,7 @@
 package dev.sagaorders.order.api;
 
-import dev.sagaorders.order.infrastructure.web.SecurityConfig;
-import dev.sagaorders.order.infrastructure.web.SecurityProperties;
+import dev.sagaorders.websecurity.JwtSecurityProperties;
+import dev.sagaorders.websecurity.KeycloakJwt;
 import dev.sagaorders.testsupport.ApiClient;
 import dev.sagaorders.testsupport.ServicePostgres;
 import dev.sagaorders.testsupport.TestJwt;
@@ -49,9 +49,9 @@ abstract class ApiTestBase {
     static class TestKeys {
         @Bean
         @Primary
-        JwtDecoder testJwtDecoder(SecurityProperties props) {
+        JwtDecoder testJwtDecoder(JwtSecurityProperties props) {
             NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(TestJwt.publicKey()).build();
-            decoder.setJwtValidator(SecurityConfig.tokenValidator(props));
+            decoder.setJwtValidator(KeycloakJwt.validator(props));
             return decoder;
         }
     }

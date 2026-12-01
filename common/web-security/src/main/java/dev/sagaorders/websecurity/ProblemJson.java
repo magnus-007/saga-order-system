@@ -1,4 +1,4 @@
-package dev.sagaorders.order.infrastructure.web;
+package dev.sagaorders.websecurity;
 
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -8,12 +8,12 @@ import java.io.IOException;
  * Writes RFC 9457 problem documents from filters, which run before Spring MVC's exception
  * handling. Values are fixed strings chosen here, never request data.
  */
-final class ProblemJson {
+public final class ProblemJson {
 
     private ProblemJson() {
     }
 
-    static void write(HttpServletResponse response, int status, String title, String detail) throws IOException {
+    public static void write(HttpServletResponse response, int status, String title, String detail) throws IOException {
         response.setStatus(status);
         response.setCharacterEncoding("UTF-8");
         response.setContentType("application/problem+json");

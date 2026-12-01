@@ -1,5 +1,7 @@
 package dev.sagaorders.order.infrastructure.web;
 
+import dev.sagaorders.websecurity.ProblemJson;
+
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.ConsumptionProbe;
