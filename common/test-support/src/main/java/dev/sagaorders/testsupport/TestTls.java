@@ -56,6 +56,8 @@ public final class TestTls {
         ensure();
         registry.add("spring.ssl.bundle.pem.edge.keystore.certificate", () -> "file:" + certFile);
         registry.add("spring.ssl.bundle.pem.edge.keystore.private-key", () -> "file:" + keyFile);
+        // The "internal" trust bundle (dev CA in the stack) must load; tests trust their own cert.
+        registry.add("spring.ssl.bundle.pem.internal.truststore.certificate", () -> "file:" + certFile);
     }
 
     /** An HTTP client that trusts only the test certificate. */

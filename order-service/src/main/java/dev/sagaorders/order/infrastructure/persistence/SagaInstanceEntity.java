@@ -48,6 +48,14 @@ public class SagaInstanceEntity {
         this.updatedAt = now;
     }
 
+    /** Entering a new state resets the per-step retry counter and deadline (set from M3). */
+    public void moveTo(String newState, Instant now) {
+        this.state = newState;
+        this.attempt = 0;
+        this.deadlineAt = null;
+        this.updatedAt = now;
+    }
+
     public UUID getId() { return id; }
     public UUID getOrderId() { return orderId; }
     public String getState() { return state; }

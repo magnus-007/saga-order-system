@@ -30,8 +30,14 @@ public class PaymentService {
     public sealed interface ChargeResult {
     }
 
-    /** Payment record now CHARGED or DECLINED (new or from before). */
-    public record Recorded(Payment payment) implements ChargeResult {
+    /**
+     * Payment record now CHARGED or DECLINED (new or from before). {@code declineReason} is the
+     * provider's reason for a new decline; a repeated decline reports a generic one.
+     */
+    public record Recorded(Payment payment, String declineReason) implements ChargeResult {
+        public Recorded(Payment payment) {
+            this(payment, payment.status() == PaymentStatus.DECLINED ? "DECLINED" : null);
+        }
     }
 
     /** A VOIDED tombstone refused the charge; no money moved. */
@@ -66,6 +72,7 @@ public class PaymentService {
         }
         boolean approved;
         String ref;
+        String declineReason = null;
         switch (provider.charge(orderId, amountMinor, currency, paymentToken)) {
             case PaymentProvider.Approved a -> {
                 approved = true;
@@ -74,11 +81,12 @@ public class PaymentService {
             case PaymentProvider.Declined d -> {
                 approved = false;
                 ref = null;
+                declineReason = d.reason();
             }
         }
         Payment recorded = PaymentRules.recordCharge(Ids.newId(), orderId, amountMinor, currency, approved, ref);
         if (Boolean.TRUE.equals(tx.execute(s -> payments.insertIfAbsent(recorded)))) {
-            return new Recorded(recorded);
+            return new Recorded(recorded, declineReason);
         }
         // Someone recorded first. If it was a void, the money we just took must go back.
         Payment winner = payments.findByOrderId(orderId).orElseThrow();

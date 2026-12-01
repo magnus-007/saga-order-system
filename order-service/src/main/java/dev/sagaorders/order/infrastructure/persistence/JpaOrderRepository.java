@@ -1,6 +1,7 @@
 package dev.sagaorders.order.infrastructure.persistence;
 
 import dev.sagaorders.order.application.NewOrder;
+import dev.sagaorders.order.application.OrderForSaga;
 import dev.sagaorders.order.application.OrderRepository;
 import dev.sagaorders.order.application.OrderView;
 import dev.sagaorders.order.domain.OrderStatus;
@@ -42,6 +43,18 @@ class JpaOrderRepository implements OrderRepository {
     @Override
     public Optional<OrderView> find(UUID orderId) {
         return Optional.ofNullable(em.find(OrderEntity.class, orderId)).map(JpaOrderRepository::toView);
+    }
+
+    @Override
+    public Optional<OrderForSaga> findForSaga(UUID orderId) {
+        return Optional.ofNullable(em.find(OrderEntity.class, orderId)).map(e -> new OrderForSaga(e.getId(),
+                e.getCurrency(), e.getTotalMinor(), e.getPaymentToken(),
+                e.getItems().stream().map(i -> new OrderForSaga.Line(i.getSku(), i.getQuantity())).toList()));
+    }
+
+    @Override
+    public void updateStatus(UUID orderId, OrderStatus status, String cancelReason) {
+        em.find(OrderEntity.class, orderId).finish(status.name(), cancelReason, Instant.now());
     }
 
     @Override

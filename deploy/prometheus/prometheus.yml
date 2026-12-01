@@ -6,4 +6,10 @@ scrape_configs:
     static_configs: [{ targets: ["localhost:9090"] }]
   - job_name: otel-collector
     static_configs: [{ targets: ["otel-collector:8889"] }]
-  # Service actuator endpoints (management port, Compose network only) are added in M1/M5.
+  # Service management ports: HTTPS, Compose network only, no token needed (ADR-0009).
+  - job_name: services
+    scheme: https
+    metrics_path: /actuator/prometheus
+    tls_config: { ca_file: /etc/prometheus/ca.crt }
+    static_configs:
+      - targets: ["order-service:8081", "inventory-service:8081", "payment-service:8081"]

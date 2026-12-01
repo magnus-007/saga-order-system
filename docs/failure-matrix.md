@@ -8,7 +8,7 @@ Each row becomes one automated test in `chaos-tests` (M3–M4). Status is update
 | 2 | Out of stock | On-hand set to 0 | Order CANCELLED, payment never called | | M3 |
 | 3 | Payment service down 2 min | Stop the container | Timeout, refund or void, stock released, CANCELLED; late charge rejected | | M3 |
 | 4 | Charge succeeds after timeout | `tok_slow` + Toxiproxy latency | Refund issued; CANCELLED, payment REFUNDED | | M3 |
-| 5 | Duplicate delivery | Test hook publishes every message twice | No double reservation, charge or state change | | M2 |
+| 5 | Duplicate delivery | Test hook publishes every message twice | No double reservation, charge or state change | [Row05DuplicateDeliveryE2ETest](../chaos-tests/src/test/java/dev/sagaorders/chaos/Row05DuplicateDeliveryE2ETest.java) | passing (M2) |
 | 6 | Crash after commit, before publish | Kill a service in the relay window | Published after restart; saga completes | | M4 |
 | 7 | Crash after handling, before offset commit | Kill a consumer | Redelivered and deduplicated | | M4 |
 | 8 | Broker down 60 s | Stop Kafka | Outboxes fill, then drain; nothing lost | | M4 |

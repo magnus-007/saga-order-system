@@ -1,6 +1,6 @@
 # ADR-0006: M1 implementation choices
 
-- Status: proposed (owner to review)
+- Status: proposed (owner to review); point 8 resolved by ADR-0009
 - Date: 2026-12-01
 
 ## Context
@@ -30,7 +30,7 @@ in sections 5–9.
    not 413.
 7. **Duplicate SKUs in one order are rejected (400).** `order_items` has primary key
    `(order_id, sku)`; inventory additionally sums duplicates defensively.
-8. **Actuator is deferred to M2.** Health and Prometheus endpoints on a management port need
+8. **Actuator is deferred to M2.** *Resolved in M2 by [ADR-0009](0009-management-port.md).* Health and Prometheus endpoints on a management port need
    unauthenticated scraping, which conflicts with "never use `permitAll`". M2 will propose a
    rule (for example, management port reachable only on the Compose network, no API routes)
    for owner approval.

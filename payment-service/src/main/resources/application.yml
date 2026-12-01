@@ -23,9 +23,35 @@ spring:
           keystore:
             certificate: ${EDGE_TLS_CERT:file:/certs/payment-service.crt}
             private-key: ${EDGE_TLS_KEY:file:/certs/payment-service.key}
+        # Trusts the dev CA only: Keycloak's JWK endpoint and the Kafka broker. PEM, so no password.
+        internal:
+          truststore:
+            certificate: ${INTERNAL_CA_CERT:file:/certs/ca.crt}
   mvc:
     problemdetails:
       enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+    # SASL_SSL only, one SCRAM identity per service (spec section 10); ACLs live in deploy/kafka.
+    security:
+      protocol: SASL_SSL
+    ssl:
+      bundle: internal
+    properties:
+      sasl.mechanism: SCRAM-SHA-512
+      sasl.jaas.config: org.apache.kafka.common.security.scram.ScramLoginModule required username="payment-service" password="${KAFKA_PAYMENT_SERVICE_PASSWORD}";
+      ssl.endpoint.identification.algorithm: https
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+    consumer:
+      group-id: payment-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      # Offsets are committed by hand, after the database transaction (spec section 9).
+      ack-mode: manual_immediate
 
 server:
   port: 8080
@@ -41,6 +67,22 @@ saga:
     issuer: ${OIDC_ISSUER:https://localhost:8443/realms/saga}
     jwk-set-uri: ${OIDC_JWK_SET_URI:https://keycloak:8443/realms/saga/protocol/openid-connect/certs}
     audience: payment-api
+    jwk-ssl-bundle: internal
   payment:
     # tok_slow succeeds after this delay; used to push a charge past the saga timeout.
     slow-delay: ${FAKE_PROVIDER_SLOW_DELAY:PT45S}
+
+# Health and metrics on a separate HTTPS port (same certificate) never published outside the
+# Compose network; only health and prometheus are exposed (ADR-0009).
+management:
+  server:
+    port: 8081
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never

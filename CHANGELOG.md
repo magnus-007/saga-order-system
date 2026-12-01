@@ -4,6 +4,30 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Added — M2 Messaging backbone
+- `common/messaging`: envelope, JSON Schemas for all 14 message types (validated on produce
+  and consume), transactional outbox writer and relay (200 ms, `FOR UPDATE SKIP LOCKED`,
+  publish order kept, nightly cleanup), inbox deduplication, error handler with 3 attempts and
+  `<topic>.dlq`, `dlq_messages_total` and `inbox_duplicates_total` metrics.
+- Happy path wired end to end: `ReserveStock` → `StockReserved` → `ChargePayment` →
+  `PaymentCharged` → `CommitStock` → `StockCommitted` → `OrderConfirmed`.
+- Pure saga state machine (happy path; stale replies logged as `IGNORED_STALE_REPLY`).
+- Trace context through Kafka: the outbox stores the `traceparent` (ADR-0008); OpenTelemetry
+  agent in every service; collector drops polling and health-check spans.
+- Services in Compose: one hardened image recipe (non-root, read-only root filesystem, pinned
+  base images), HTTPS on API and management ports, service certificates from
+  `gen-dev-certs.sh`, Kafka over SASL_SSL with a PEM CA bundle (no trust-store passwords).
+- Health and Prometheus on an internal HTTPS management port (ADR-0009); Prometheus scrapes it.
+- `chaos-tests` (`-Pe2e`): happy-path end-to-end test with a single Jaeger trace across all
+  three services, and failure-matrix row 5 (duplicate delivery). CI `e2e` job also gates the
+  service images with Trivy.
+- lz4-java 1.11.4 and snappy-java 1.1.10.9 override kafka-clients' vulnerable versions.
+- ADR-0008, ADR-0009, ADR-0010; ADR-0004 accepted.
+
+### Fixed
+- Kafka listeners now join their service's consumer group (`idIsGroup = false`); the broker's
+  ACLs had rejected the listener-id groups.
+
 ### Added — M1 Domains and APIs
 - Flyway baselines for orders_db, inventory_db and payments_db (spec section 5); the runtime
   user cannot update or delete `saga_step_log`.

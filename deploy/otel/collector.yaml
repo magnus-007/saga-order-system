@@ -6,6 +6,16 @@ receivers:
 
 processors:
   batch: {}
+  # Drop traffic that is not a saga so Jaeger shows sagas. Saga traces always start at an API
+  # request (SERVER) or continue from a Kafka message. Background polling (outbox relay, later
+  # the timeout sweeper) starts root CLIENT/INTERNAL spans; health checks and Prometheus
+  # scrapes start root SERVER spans on /actuator.
+  filter/background:
+    error_mode: propagate
+    traces:
+      span:
+        - 'IsRootSpan() and (span.kind == SPAN_KIND_CLIENT or span.kind == SPAN_KIND_INTERNAL)'
+        - 'IsRootSpan() and span.kind == SPAN_KIND_SERVER and IsMatch(span.name, "^GET /actuator/")'
   # Belt and braces: drop any attribute that could carry a credential even if a log filter misses it.
   attributes/redact:
     actions:
@@ -13,9 +23,9 @@ processors:
       - { key: paymentToken, action: delete }
 
 exporters:
-  otlp/jaeger:
+  otlp_grpc/jaeger:
     endpoint: jaeger:4317
-    tls: { insecure: true }   # Compose-internal hop; see ADR-0003 open question on telemetry TLS
+    tls: { insecure: true }   # Compose-internal hop, accepted by the owner (ADR-0004 point 6)
   prometheus:
     endpoint: 0.0.0.0:8889
 
@@ -25,5 +35,5 @@ extensions:
 service:
   extensions: [health_check]
   pipelines:
-    traces:  { receivers: [otlp], processors: [attributes/redact, batch], exporters: [otlp/jaeger] }
+    traces:  { receivers: [otlp], processors: [filter/background, attributes/redact, batch], exporters: [otlp_grpc/jaeger] }
     metrics: { receivers: [otlp], processors: [batch], exporters: [prometheus] }

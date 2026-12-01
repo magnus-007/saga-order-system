@@ -75,6 +75,12 @@ public class OrderEntity {
         this.items = new ArrayList<>(items);
     }
 
+    public void finish(String newStatus, String reason, Instant now) {
+        this.status = newStatus;
+        this.cancelReason = reason;
+        this.updatedAt = now;
+    }
+
     public UUID getId() { return id; }
     public String getCustomerId() { return customerId; }
     public String getStatus() { return status; }

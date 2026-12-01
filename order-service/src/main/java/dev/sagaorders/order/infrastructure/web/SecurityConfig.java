@@ -3,10 +3,14 @@ package dev.sagaorders.order.infrastructure.web;
 import dev.sagaorders.websecurity.ApiSecurity;
 import dev.sagaorders.websecurity.JwtSecurityProperties;
 import dev.sagaorders.websecurity.KeycloakJwt;
+import dev.sagaorders.websecurity.ManagementSecurity;
 import jakarta.servlet.DispatcherType;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.ssl.SslBundles;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -26,7 +30,15 @@ import static org.springframework.security.authorization.AuthorityAuthorizationM
 @EnableConfigurationProperties({JwtSecurityProperties.class, OrderLimitsProperties.class})
 public class SecurityConfig {
 
+    /** Health and metrics on the internal management port only (ADR-0009). */
     @Bean
+    @Order(1)
+    SecurityFilterChain management(HttpSecurity http, Environment env) throws Exception {
+        return ManagementSecurity.chain(http, env);
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain api(HttpSecurity http, OrderLimitsProperties limits) throws Exception {
         ApiSecurity.apply(http)
                 .authorizeHttpRequests(a -> a
@@ -44,7 +56,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(JwtSecurityProperties props) {
-        return KeycloakJwt.decoder(props);
+    JwtDecoder jwtDecoder(JwtSecurityProperties props, SslBundles bundles) {
+        return KeycloakJwt.decoder(props, bundles);
     }
 }

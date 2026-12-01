@@ -10,7 +10,51 @@
     <relativePath>../pom.xml</relativePath>
   </parent>
   <artifactId>chaos-tests</artifactId>
-  <description>End-to-end failure-matrix scenarios with Toxiproxy and container kill/restart (built in M4).</description>
+  <description>End-to-end tests and failure-matrix scenarios against the running Compose stack.</description>
+
+  <properties>
+    <!-- End-to-end tests need the stack (deploy/up.sh); run them with -Pe2e. -->
+    <skipE2E>true</skipE2E>
+  </properties>
+
   <dependencies>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-clients</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>tools.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <skipTests>${skipE2E}</skipTests>
+          <!-- Scenarios restart shared containers, so they must not overlap. -->
+          <runOrder>alphabetical</runOrder>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <profile>
+      <id>e2e</id>
+      <properties>
+        <skipE2E>false</skipE2E>
+      </properties>
+    </profile>
+  </profiles>
 </project>

@@ -14,6 +14,11 @@ public interface OrderRepository {
 
     Optional<OrderView> find(UUID orderId);
 
+    Optional<OrderForSaga> findForSaga(UUID orderId);
+
+    /** Sets the final status once the saga ends (CONFIRMED or CANCELLED). */
+    void updateStatus(UUID orderId, OrderStatus status, String cancelReason);
+
     /** Newest first; {@code before} is the keyset cursor (exclusive), may be null. */
     List<OrderView> listForCustomer(String customerId, OrderStatus status, UUID before, int limit);
 }
