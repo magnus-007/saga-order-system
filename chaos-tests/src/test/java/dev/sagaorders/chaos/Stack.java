@@ -135,6 +135,26 @@ final class Stack {
         }, "order " + orderId + " to leave PENDING");
     }
 
+    static JsonNode saga(String admin, UUID orderId) {
+        return call("GET", "https://localhost:8080/admin/v1/sagas/" + orderId, admin, null, Map.of()).body();
+    }
+
+    static JsonNode order(String customer, UUID orderId) {
+        return call("GET", "https://localhost:8080/api/v1/orders/" + orderId, customer, null, Map.of()).body();
+    }
+
+    static String awaitSagaState(String admin, UUID orderId, String state, Duration timeout) {
+        return await(timeout, () -> state.equals(saga(admin, orderId).get("state").asString()) ? state : null,
+                "saga of " + orderId + " to reach " + state);
+    }
+
+    /** Notes from the saga's step log, in order. */
+    static List<String> stepNotes(String admin, UUID orderId) {
+        List<String> notes = new java.util.ArrayList<>();
+        saga(admin, orderId).get("steps").forEach(s -> notes.add(s.path("note").asString()));
+        return notes;
+    }
+
     // ---- Databases (read-only users, TLS verified against the dev CA) ---------------------
 
     static Connection reader(String service) throws Exception {
@@ -149,6 +169,61 @@ final class Stack {
 
     static Map<String, String> env() {
         return ENV;
+    }
+
+    // ---- docker compose and stack profiles ---------------------------------------------------
+
+    static final String[] SERVICES = {"order-service", "inventory-service", "payment-service"};
+
+    /** A profile is a set of Compose overlays on top of docker-compose.yml (see deploy/). */
+    enum Profile {
+        TEST("test", "docker-compose.test.yml"),
+        TEST_DUPLICATE("test+duplicate", "docker-compose.test.yml", "docker-compose.duplicate.yml");
+
+        final String marker;
+        final List<String> overlays;
+
+        Profile(String marker, String... overlays) {
+            this.marker = marker;
+            this.overlays = List.of(overlays);
+        }
+    }
+
+    private static Profile active;
+
+    /** Restarts the three services under {@code profile} unless they already run it. */
+    static synchronized void ensure(Profile profile) {
+        if (active == profile || (active == null && runningProfile().equals(profile.marker))) {
+            active = profile;
+            return;
+        }
+        List<String> args = new java.util.ArrayList<>(List.of("up", "-d", "--wait", "--wait-timeout", "300"));
+        args.addAll(List.of(SERVICES));
+        composeWith(profile, args.toArray(String[]::new));
+        active = profile;
+    }
+
+    /** Runs docker compose with the active profile's overlays (so containers are not recreated). */
+    static void composeActive(String... args) {
+        composeWith(active == null ? Profile.TEST : active, args);
+    }
+
+    private static void composeWith(Profile profile, String... args) {
+        List<String> all = new java.util.ArrayList<>(List.of("-f", "docker-compose.yml"));
+        profile.overlays.forEach(o -> all.addAll(List.of("-f", o)));
+        all.addAll(List.of(args));
+        compose(all.toArray(String[]::new));
+    }
+
+    private static String runningProfile() {
+        try {
+            Process p = new ProcessBuilder("docker", "compose", "--env-file", ".env", "exec", "-T", "order-service",
+                    "printenv", "SAGA_STACK_PROFILE").directory(DEPLOY.toFile()).redirectErrorStream(true).start();
+            String out = new String(p.getInputStream().readAllBytes()).trim();
+            return p.waitFor() == 0 ? out : "";
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     // ---- docker compose -------------------------------------------------------------------

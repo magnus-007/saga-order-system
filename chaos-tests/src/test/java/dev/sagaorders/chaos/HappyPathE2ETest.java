@@ -23,6 +23,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class HappyPathE2ETest {
 
+    @org.junit.jupiter.api.BeforeAll
+    static void testProfile() {
+        Stack.ensure(Stack.Profile.TEST);
+    }
+
     @Test
     void anOrderIsConfirmedAcrossAllThreeServicesInOneTrace() throws Exception {
         String admin = Stack.adminToken();

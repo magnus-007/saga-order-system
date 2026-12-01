@@ -29,21 +29,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class Row05DuplicateDeliveryE2ETest {
 
-    private static final String[] SERVICES = {"order-service", "inventory-service", "payment-service"};
-
     @BeforeAll
     static void publishEverythingTwice() {
-        List<String> args = new ArrayList<>(List.of("-f", "docker-compose.yml", "-f", "docker-compose.duplicate.yml",
-                "up", "-d", "--wait", "--wait-timeout", "300"));
-        args.addAll(List.of(SERVICES));
-        Stack.compose(args.toArray(String[]::new));
+        Stack.ensure(Stack.Profile.TEST_DUPLICATE);
     }
 
     @AfterAll
     static void restoreNormalPublishing() {
-        List<String> args = new ArrayList<>(List.of("up", "-d", "--wait", "--wait-timeout", "300"));
-        args.addAll(List.of(SERVICES));
-        Stack.compose(args.toArray(String[]::new));
+        Stack.ensure(Stack.Profile.TEST);
     }
 
     @Test

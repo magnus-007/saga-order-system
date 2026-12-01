@@ -26,7 +26,8 @@ x-service-env: &service-env
   OIDC_ISSUER: https://localhost:8443/realms/saga
   OIDC_JWK_SET_URI: https://keycloak:8443/realms/saga/protocol/openid-connect/certs
   INTERNAL_CA_CERT: file:/certs/ca.crt
-  # Failure-matrix row 5 only: deploy/docker-compose.duplicate.yml sets this to true.
+  # Overridden only by the test overlays (docker-compose.test.yml, docker-compose.duplicate.yml).
+  SAGA_STACK_PROFILE: default
   SAGA_MESSAGING_TEST_DUPLICATE_PUBLISH: "false"
   OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
