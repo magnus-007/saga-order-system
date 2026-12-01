@@ -1,0 +1,32 @@
+package dev.sagaorders.inventory.infrastructure.web;
+
+import dev.sagaorders.websecurity.ApiSecurity;
+import dev.sagaorders.websecurity.JwtSecurityProperties;
+import dev.sagaorders.websecurity.KeycloakJwt;
+import jakarta.servlet.DispatcherType;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+/** Inventory has no public API: admin endpoints only, role admin (spec section 6). */
+@Configuration
+@EnableConfigurationProperties(JwtSecurityProperties.class)
+public class SecurityConfig {
+
+    @Bean
+    SecurityFilterChain api(HttpSecurity http) throws Exception {
+        ApiSecurity.apply(http).authorizeHttpRequests(a -> a
+                .requestMatchers("/admin/v1/**").hasRole("admin")
+                .dispatcherTypeMatchers(DispatcherType.ERROR).authenticated()
+                .anyRequest().denyAll());
+        return http.build();
+    }
+
+    @Bean
+    JwtDecoder jwtDecoder(JwtSecurityProperties props) {
+        return KeycloakJwt.decoder(props);
+    }
+}
