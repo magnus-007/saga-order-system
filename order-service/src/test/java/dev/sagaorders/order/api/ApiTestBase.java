@@ -41,6 +41,7 @@ public abstract class ApiTestBase {
         // No broker in service tests: listeners and relay stay off; handlers are called directly.
         registry.add("spring.kafka.listener.auto-startup", () -> "false");
         registry.add("saga.messaging.relay.enabled", () -> "false");
+        registry.add("saga.sweeper.enabled", () -> "false"); // tests fire deadlines explicitly
         registry.add("KAFKA_ORDER_SERVICE_PASSWORD", () -> "unused-in-tests");
         registry.add("management.server.port", () -> "0");
     }

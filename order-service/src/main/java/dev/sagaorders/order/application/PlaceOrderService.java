@@ -6,8 +6,6 @@ import dev.sagaorders.order.domain.OrderLine;
 import dev.sagaorders.order.domain.OrderPricing;
 import dev.sagaorders.order.domain.OrderStatus;
 import dev.sagaorders.order.domain.RequestFingerprint;
-import dev.sagaorders.order.domain.SagaStateMachine;
-import dev.sagaorders.messaging.OutboxWriter;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,16 +24,14 @@ public class PlaceOrderService {
     private final IdempotencyKeyRepository idempotencyKeys;
     private final CatalogRepository catalog;
     private final OrderRepository orders;
-    private final SagaCommands commands;
-    private final OutboxWriter outbox;
+    private final SagaOrchestrator sagas;
 
     public PlaceOrderService(IdempotencyKeyRepository idempotencyKeys, CatalogRepository catalog,
-                             OrderRepository orders, SagaCommands commands, OutboxWriter outbox) {
+                             OrderRepository orders, SagaOrchestrator sagas) {
         this.idempotencyKeys = idempotencyKeys;
         this.catalog = catalog;
         this.orders = orders;
-        this.commands = commands;
-        this.outbox = outbox;
+        this.sagas = sagas;
     }
 
     @Transactional
@@ -62,11 +58,10 @@ public class PlaceOrderService {
             case OrderPricing.Priced p -> {
                 UUID sagaId = Ids.newId();
                 orders.insert(new NewOrder(orderId, sagaId, customerId, draft.paymentToken(), p.order()));
-                // The saga's first command commits with the order (transactional outbox).
-                OrderForSaga order = new OrderForSaga(orderId, p.order().currency(), p.order().totalMinor(),
-                        draft.paymentToken(), p.order().lines().stream()
-                        .map(l -> new OrderForSaga.Line(l.sku(), l.quantity())).toList());
-                SagaStateMachine.start().commands().forEach(c -> outbox.write(commands.build(c, sagaId, order, null)));
+                // The saga row and its first command commit with the order (transactional outbox).
+                sagas.start(sagaId, new OrderForSaga(orderId, p.order().currency(), p.order().totalMinor(),
+                        draft.paymentToken(), null, p.order().lines().stream()
+                        .map(l -> new OrderForSaga.Line(l.sku(), l.quantity())).toList()));
                 yield new Result(orderId, OrderStatus.PENDING, false);
             }
         };

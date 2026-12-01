@@ -4,7 +4,8 @@ import java.util.List;
 import java.util.UUID;
 
 /** What the orchestrator needs from an order to build commands. Holds the payment token. */
-public record OrderForSaga(UUID orderId, String currency, long totalMinor, String paymentToken, List<Line> lines) {
+public record OrderForSaga(UUID orderId, String currency, long totalMinor, String paymentToken, String cancelReason,
+                           List<Line> lines) {
 
     public OrderForSaga {
         lines = List.copyOf(lines);

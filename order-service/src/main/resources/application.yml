@@ -78,7 +78,15 @@ saga:
     jwk-ssl-bundle: internal
   orders:
     max-body-bytes: 16384
-    rate-limit-per-minute: 10
+    rate-limit-per-minute: ${SAGA_ORDERS_RATE_LIMIT_PER_MINUTE:10}
+  # Spec section 9. Per-step overrides: saga.timeouts.steps.CHARGING_PAYMENT: PT45S
+  timeouts:
+    default-timeout: ${SAGA_TIMEOUTS_DEFAULT:PT30S}
+    backoff-cap: PT5M
+    max-resends: 2
+    alert-after: 10
+  sweeper:
+    interval: PT1S
 
 # Health and metrics on a separate HTTPS port (same certificate) never published outside the
 # Compose network; only health and prometheus are exposed (ADR-0009).

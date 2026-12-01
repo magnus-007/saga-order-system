@@ -32,9 +32,16 @@ public class SagaCommands {
                     "paymentToken", order.paymentToken()));
             case COMMIT_STOCK -> envelope(MessageTypes.COMMIT_STOCK, sagaId, order, cause, Map.of());
             case ORDER_CONFIRMED -> envelope(MessageTypes.ORDER_CONFIRMED, sagaId, order, cause, Map.of());
-            case RELEASE_STOCK, REFUND_PAYMENT, ORDER_CANCELLED ->
-                    throw new UnsupportedOperationException(command + " arrives with compensations in M3");
+            case RELEASE_STOCK -> envelope(MessageTypes.RELEASE_STOCK, sagaId, order, cause, Map.of("reason", reason(order)));
+            // ADR-0005: the refund carries the order's amount so a void tombstone is valid.
+            case REFUND_PAYMENT -> envelope(MessageTypes.REFUND_PAYMENT, sagaId, order, cause, Map.of(
+                    "amountMinor", order.totalMinor(), "currency", order.currency(), "reason", reason(order)));
+            case ORDER_CANCELLED -> envelope(MessageTypes.ORDER_CANCELLED, sagaId, order, cause, Map.of("reason", reason(order)));
         };
+    }
+
+    private static String reason(OrderForSaga order) {
+        return order.cancelReason() == null ? "CANCELLED" : order.cancelReason();
     }
 
     private Envelope envelope(String type, UUID sagaId, OrderForSaga order, UUID cause, Map<String, ?> payload) {

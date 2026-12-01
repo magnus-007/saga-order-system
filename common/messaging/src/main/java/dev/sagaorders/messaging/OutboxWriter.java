@@ -32,4 +32,21 @@ public class OutboxWriter {
                 .param("trace", TraceContext.current())
                 .update();
     }
+
+    /**
+     * Publishes the latest {@code type} message for {@code messageKey} again, with its original
+     * messageId, so consumers deduplicate it (spec section 9, "a re-sent command keeps its
+     * original messageId"). Returns false when no such row exists any more.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean republish(String messageKey, String type) {
+        return jdbc.sql("""
+                        UPDATE outbox SET published_at = NULL
+                        WHERE id = (SELECT id FROM outbox
+                                    WHERE message_key = :key AND payload->>'type' = :type
+                                    ORDER BY created_at DESC, id DESC LIMIT 1)""")
+                .param("key", messageKey)
+                .param("type", type)
+                .update() == 1;
+    }
 }
