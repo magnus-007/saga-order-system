@@ -21,6 +21,7 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - `chaos-tests` (`-Pe2e`): happy-path end-to-end test with a single Jaeger trace across all
   three services, and failure-matrix row 5 (duplicate delivery). CI `e2e` job also gates the
   service images with Trivy.
+- lz4-java 1.11.4 and snappy-java 1.1.10.9 override kafka-clients' vulnerable versions.
 - ADR-0008, ADR-0009, ADR-0010; ADR-0004 accepted.
 
 ### Fixed

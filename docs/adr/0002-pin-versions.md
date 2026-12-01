@@ -34,6 +34,7 @@ Container images are pinned by tag **and** digest in `deploy/docker-compose.yml`
 | OpenTelemetry Java agent (added M2) | 2.34.0 |
 | Service runtime image (added M2) | `eclipse-temurin:21-jre-noble` (pinned by digest in `deploy/service.Dockerfile`) |
 | Service build image (added M2) | `maven:3.9-eclipse-temurin-21-noble` (pinned by digest) |
+| lz4-java, snappy-java (security overrides, M2) | 1.11.4, 1.1.10.9 |
 
 ## Consequences
 - Spring Boot 4 brings Jackson 3 (`tools.jackson.*` packages) and modular starters; code in
