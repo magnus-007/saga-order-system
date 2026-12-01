@@ -11,6 +11,11 @@
   </parent>
   <artifactId>test-support</artifactId>
   <description>Testcontainers base classes and fixtures shared by service tests.</description>
+  <properties>
+    <!-- Test-only tooling, never in a service artifact; excluded from the OWASP scan by owner
+         decision (ADR-0007). Services depend on this module in test scope only. -->
+    <dependency-check.skip>true</dependency-check.skip>
+  </properties>
   <dependencies>
     <dependency>
       <groupId>org.testcontainers</groupId>

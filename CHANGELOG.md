@@ -16,7 +16,8 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   void rules; `GET /admin/v1/payments/{orderId}`.
 - `common/web-security` (shared JWT validation, problem+json errors) and test support (TLS
   Postgres with the real init script, HTTPS, signed test JWTs).
-- ADR-0005 (`RefundPayment` carries `amountMinor` and `currency`), ADR-0006 (M1 choices).
+- ADR-0005 (`RefundPayment` carries `amountMinor` and `currency`), ADR-0006 (M1 choices),
+  ADR-0007 (test-only `test-support` module excluded from the OWASP scan).
 
 ### Fixed
 - CI: gitleaks needs `pull-requests: read` to scan pull-request commits.

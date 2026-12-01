@@ -91,6 +91,7 @@ nothing else, and ArchUnit tests enforce this.
 - [ADR-0004](docs/adr/0004-local-infrastructure-security.md): how the local stack meets the security rules (*proposed*)
 - [ADR-0005](docs/adr/0005-refund-payment-carries-amount.md): `RefundPayment` carries the order amount
 - [ADR-0006](docs/adr/0006-m1-implementation-choices.md): M1 implementation choices (*proposed*)
+- [ADR-0007](docs/adr/0007-exclude-test-support-from-dependency-scan.md): test-support excluded from the OWASP dependency scan
 
 ## Milestones
 
