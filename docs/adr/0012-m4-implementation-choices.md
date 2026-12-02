@@ -1,6 +1,6 @@
 # ADR-0012: M4 implementation choices
 
-- Status: proposed (owner to review); decision 1 approved by the owner on 2026-12-02
+- Status: accepted (owner, 2026-12-02)
 - Date: 2026-12-02
 
 ## Context
@@ -71,6 +71,9 @@ inject faults at exact moments.
 - The CI `e2e` job takes about 10 minutes longer.
 
 ## Known issue (for M5): progress stalls under sustained overload
+
+*Resolved in M5: diagnosed and fixed in [ADR-0013](0013-m5-implementation-choices.md). The leads below
+turned out to be wrong; the cause was the single Kafka node fencing itself.*
 A first 10,000-order run placed orders at 40/s, about twice what the local stack drains. About
 9,000 sagas queued; with the test profile's 8 s step timeouts the backlog turned into a stream of
 timeouts and re-sends, progress fell to about 1.5 orders/s, and after about 20 minutes it stopped

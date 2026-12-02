@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -111,6 +112,27 @@ class OutboxRelayTest extends ApiTestBase {
         brokerAcks();
         assertThat(publish(false)).isEqualTo(2);
         assertThat(published(first)).isTrue();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theBatchIsSentAtOnceAndMarkedPublishedUpToTheFirstFailure() {
+        UUID first = write(UUID.randomUUID());
+        UUID second = write(UUID.randomUUID());
+        UUID third = write(UUID.randomUUID());
+        when(kafka.send(any(ProducerRecord.class)))
+                .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)))
+                .thenReturn(CompletableFuture.failedFuture(new RuntimeException("not enough replicas")))
+                .thenReturn(CompletableFuture.completedFuture(mock(SendResult.class)));
+
+        assertThat(publish(false)).isOne();
+
+        verify(kafka, times(3)).send(any(ProducerRecord.class)); // all handed over before any wait
+        assertThat(published(first)).isTrue();
+        assertThat(published(second)).isFalse();
+        assertThat(published(third)).as("never overtakes the failed row; re-sent next cycle").isFalse();
+        assertThat(jdbc.sql("SELECT attempts FROM outbox WHERE id = ?").param(second).query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT attempts FROM outbox WHERE id = ?").param(third).query(Integer.class).single()).isZero();
     }
 
     @Test

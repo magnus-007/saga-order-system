@@ -102,3 +102,15 @@ management:
       probes:
         enabled: true
       show-details: never
+
+# Spec section 11: in the stack, logs are JSON (LOGGING_STRUCTURED_FORMAT_CONSOLE=logstash in
+# deploy/docker-compose.yml); tests keep plain text. Every saga line carries orderId, sagaId and
+# messageId from the MDC; the OpenTelemetry agent adds trace_id and span_id, renamed here.
+# Nothing secret is ever logged: tokens and payment tokens are kept out of toString().
+logging:
+  structured:
+    json:
+      rename:
+        trace_id: traceId
+        span_id: spanId
+      exclude: trace_flags

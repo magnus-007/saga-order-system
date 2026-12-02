@@ -4,6 +4,7 @@ import io.opentelemetry.context.Scope;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -11,14 +12,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 
 /**
  * Publishes committed outbox rows (spec section 9). One thread per service, every 200 ms:
- * claim up to 100 unpublished rows with FOR UPDATE SKIP LOCKED, send each, and mark it
- * published only after the broker acknowledges. A failed send stops the batch so later
+ * claim up to 100 unpublished rows with FOR UPDATE SKIP LOCKED, send them, and mark each
+ * published only after the broker acknowledges it. A failed send stops the batch so later
  * messages for the same order never overtake it; the row is retried next cycle.
  */
 public class OutboxRelay {
@@ -56,7 +60,14 @@ public class OutboxRelay {
         }
     }
 
-    /** Returns how many rows were published. */
+    /**
+     * Returns how many rows were published. The whole batch is handed to the producer at once
+     * and the acknowledgements are awaited in order afterwards (ADR-0013): one round trip per
+     * batch instead of one per message. Order per orderId is unchanged: all of an order's
+     * messages share a partition, and the idempotent producer keeps a partition's order across
+     * retries. Rows are marked published up to the first failure; that row's attempts go up and
+     * it and everything after it are retried next cycle (a copy that did arrive is deduplicated).
+     */
     public int publishBatch() {
         List<Row> rows = jdbc.sql("""
                         SELECT id, topic, message_key, payload::text, trace_parent FROM outbox
@@ -68,33 +79,54 @@ public class OutboxRelay {
                 .query((rs, n) -> new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
                         rs.getString(4), rs.getString(5)))
                 .list();
-        int published = 0;
+        List<List<CompletableFuture<?>>> acks = new ArrayList<>(rows.size());
         for (Row row : rows) {
-            try {
-                send(row);
+            List<CompletableFuture<?>> forRow = new ArrayList<>(2);
+            try (var a = MDC.putCloseable("orderId", row.key());
+                 var b = MDC.putCloseable("messageId", row.id().toString())) {
+                forRow.add(send(row));
                 if (props.test().duplicatePublish()) {
-                    send(row); // failure-matrix row 5: every message delivered twice
+                    forRow.add(send(row)); // failure-matrix row 5: every message delivered twice
+                }
+            } catch (RuntimeException e) {
+                forRow.add(CompletableFuture.failedFuture(e)); // e.g. the producer's buffer is full
+            }
+            acks.add(forRow);
+        }
+
+        long deadline = System.nanoTime() + props.relay().sendTimeout().toNanos();
+        List<UUID> published = new ArrayList<>(rows.size());
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            try {
+                for (CompletableFuture<?> ack : acks.get(i)) {
+                    ack.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
                 }
             } catch (Exception e) {
+                if (e instanceof InterruptedException) {
+                    Thread.currentThread().interrupt();
+                }
                 log.warn("Publishing outbox row {} to {} failed; retrying next cycle: {}", row.id(), row.topic(),
-                        e.toString());
+                        e instanceof ExecutionException ee ? ee.getCause().toString() : e.toString());
                 jdbc.sql("UPDATE outbox SET attempts = attempts + 1 WHERE id = :id").param("id", row.id()).update();
                 break;
             }
-            jdbc.sql("UPDATE outbox SET published_at = now() WHERE id = :id").param("id", row.id()).update();
-            published++;
+            published.add(row.id());
         }
-        return published;
+        if (!published.isEmpty()) {
+            jdbc.sql("UPDATE outbox SET published_at = now() WHERE id IN (:ids)").param("ids", published).update();
+        }
+        return published.size();
     }
 
-    private void send(Row row) throws Exception {
+    private CompletableFuture<?> send(Row row) {
         ProducerRecord<String, String> record = new ProducerRecord<>(row.topic(), row.key(), row.payload());
         if (row.traceParent() != null) {
             record.headers().add(TraceContext.HEADER, row.traceParent().getBytes(StandardCharsets.US_ASCII));
         }
         // With the OpenTelemetry agent, the producer span becomes a child of the saved trace.
         try (Scope ignored = TraceContext.restore(row.traceParent()).makeCurrent()) {
-            kafka.send(record).get(props.relay().sendTimeout().toMillis(), TimeUnit.MILLISECONDS);
+            return kafka.send(record);
         }
     }
 

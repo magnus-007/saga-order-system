@@ -4,4 +4,4 @@ providers:
     folder: Saga
     type: file
     options:
-      path: /var/lib/grafana/dashboards   # dashboard JSON arrives in M5
+      path: /var/lib/grafana/dashboards

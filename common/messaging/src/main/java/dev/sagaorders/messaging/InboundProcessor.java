@@ -2,12 +2,15 @@ package dev.sagaorders.messaging;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Set;
 import java.util.function.Consumer;
 
@@ -27,6 +30,7 @@ public class InboundProcessor {
     private final Inbox inbox;
     private final TransactionTemplate tx;
     private final Counter duplicates;
+    private final MeterRegistry meters;
     private final Set<String> crashBeforeAck;
 
     public InboundProcessor(MessageCodec codec, Inbox inbox, TransactionTemplate tx, MeterRegistry meters,
@@ -35,8 +39,27 @@ public class InboundProcessor {
         this.inbox = inbox;
         this.tx = tx;
         this.crashBeforeAck = props.test().crashBeforeAckTypes();
+        this.meters = meters;
         this.duplicates = Counter.builder("inbox.duplicates")
                 .description("Redelivered messages skipped by the inbox").register(meters);
+    }
+
+    /**
+     * How long a message took from being written to the outbox to being handled: outbox wait,
+     * broker, and time spent fetched but not yet processed, which the Kafka client's own lag
+     * metric does not see (ADR-0013). First deliveries only; a re-send carries its original
+     * occurredAt and would inflate it.
+     */
+    private void recordAge(Envelope envelope) {
+        Duration age = Duration.between(envelope.occurredAt(), Instant.now());
+        if (!age.isNegative()) {
+            Timer.builder("messaging.handling.delay").tag("type", envelope.type())
+                    .description("Outbox write to handling, per message type")
+                    .publishPercentileHistogram()
+                    .minimumExpectedValue(Duration.ofMillis(5))
+                    .maximumExpectedValue(Duration.ofMinutes(5))
+                    .register(meters).record(age);
+        }
     }
 
     public void process(String json, Acknowledgment ack, Consumer<Envelope> handler) {
@@ -53,6 +76,7 @@ public class InboundProcessor {
             });
             if (Boolean.TRUE.equals(handled)) {
                 log.info("Handled {} {}", envelope.type(), envelope.messageId());
+                recordAge(envelope);
                 if (crashBeforeAck.contains(envelope.type())) {
                     // Failure-matrix row 7: die like kill -9 after the commit, before the offset
                     // commit. Only first deliveries halt, so the redelivery after restart passes.

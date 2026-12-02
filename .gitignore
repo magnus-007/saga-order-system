@@ -15,3 +15,4 @@ target/
 *.iml
 .vscode/
 .DS_Store
+load-tests/results/

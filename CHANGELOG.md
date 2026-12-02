@@ -4,6 +4,30 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Added — M5 Observability and load
+- Metrics (spec section 11): `saga_started_total`, `saga_completed_total`,
+  `saga_compensated_total{reason}`, `saga_duration_seconds` (histogram), recorded after commit;
+  `outbox_unpublished_rows`, `outbox_publish_lag_seconds`; plus `saga_in_flight`,
+  `saga_oldest_in_flight_seconds`, `kafka_listener_assigned_partitions` and
+  `messaging_handling_delay_seconds` (outbox write to handled, which Kafka's lag metric misses).
+- Grafana dashboard "Saga overview", provisioned from `deploy/grafana/dashboards/`.
+- Prometheus alert rules for the documented alerts: outbox lag over 30 s, any DLQ message, a
+  saga in flight over 10 minutes.
+- JSON logs in the stack with `orderId`, `sagaId`, `messageId`, `traceId` and `spanId`.
+- k6 load test (`load-tests/run.sh`) and its results in the README.
+- Consumer watchdog: restarts a listener left without partitions for 60 s.
+- ADR-0013.
+
+### Fixed
+- Saga progress stalled under sustained overload (ADR-0012's known issue): the single Kafka node
+  fenced itself under CPU starvation and a consumer group was stranded for minutes. The dev
+  broker's session is now 30 s and the watchdog recovers a stranded consumer (ADR-0013).
+
+### Changed
+- The outbox relay sends each batch at once and awaits acknowledgements in order, instead of one
+  message per round trip.
+- ADR-0012 accepted by the owner.
+
 ### Added — M4 Failure testing and invariants
 - `invariant-checker`: CLI (`scripts/check-invariants.sh`) that checks the five invariants of
   spec section 12 as the read-only database users, over TLS with full verification; exit 0/1/2.
@@ -27,7 +51,7 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 - ADR-0011 accepted by the owner.
 
 ### Known issues
-- Under sustained overload (orders placed at about twice the drain rate) saga progress slows
+- *(Fixed in M5.)* Under sustained overload (orders placed at about twice the drain rate) saga progress slows
   and can stall until the services restart; no invariant is violated. Tracked for M5's load
   work (ADR-0012, "Known issue").
 

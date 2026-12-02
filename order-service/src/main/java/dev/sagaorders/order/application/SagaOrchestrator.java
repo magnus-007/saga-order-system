@@ -8,8 +8,6 @@ import dev.sagaorders.order.domain.SagaStateMachine;
 import dev.sagaorders.order.domain.SagaStateMachine.Command;
 import dev.sagaorders.order.domain.SagaStateMachine.Input;
 import dev.sagaorders.order.domain.SagaTimeoutPolicy;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -51,16 +49,16 @@ public class SagaOrchestrator {
     private final SagaCommands commands;
     private final OutboxWriter outbox;
     private final SagaTimeouts timeouts;
-    private final MeterRegistry meters;
+    private final SagaMetrics metrics;
 
     public SagaOrchestrator(SagaRepository sagas, OrderRepository orders, SagaCommands commands, OutboxWriter outbox,
-                            SagaTimeouts timeouts, MeterRegistry meters) {
+                            SagaTimeouts timeouts, SagaMetrics metrics) {
         this.sagas = sagas;
         this.orders = orders;
         this.commands = commands;
         this.outbox = outbox;
         this.timeouts = timeouts;
-        this.meters = meters;
+        this.metrics = metrics;
     }
 
     /** Starts a saga for a newly placed order: first state, deadline and first command. */
@@ -68,6 +66,7 @@ public class SagaOrchestrator {
         SagaStateMachine.Moved first = SagaStateMachine.start();
         sagas.create(sagaId, order.orderId(), first.to(), timeouts.forStep(first.to()), "ORDER_PLACED");
         first.commands().forEach(c -> outbox.write(commands.build(c, sagaId, order, null)));
+        metrics.sagaStarted();
     }
 
     /** Applies a participant's reply. */
@@ -101,8 +100,7 @@ public class SagaOrchestrator {
     public void onDeadline(SagaRecord saga) {
         SagaState state = saga.state();
         Duration stepTimeout = timeouts.forStep(state);
-        Counter.builder("saga.timeouts").tag("step", state.name())
-                .description("Saga deadline expiries per step").register(meters).increment();
+        metrics.timeout(state.name());
         switch (timeouts.policy().onDeadline(state, saga.attempt(), stepTimeout)) {
             case SagaTimeoutPolicy.Decision.None none -> { }
             case SagaTimeoutPolicy.Decision.Resend resend -> {
@@ -130,10 +128,15 @@ public class SagaOrchestrator {
     private void apply(SagaRecord saga, SagaStateMachine.Moved moved, Optional<String> cancelReason, UUID trigger,
                        String note) {
         cancelReason.ifPresent(r -> orders.recordCancelReason(saga.orderId(), r));
-        sagas.moveTo(saga, moved.to(), timeouts.forStep(moved.to()), trigger, note);
+        Duration age = sagas.moveTo(saga, moved.to(), timeouts.forStep(moved.to()), trigger, note);
         OrderForSaga order = orders.findForSaga(saga.orderId()).orElseThrow();
         moved.commands().forEach(c -> outbox.write(commands.build(c, saga.id(), order, trigger)));
         moved.orderStatus().ifPresent(s -> orders.updateStatus(saga.orderId(), s));
+        switch (moved.to()) {
+            case CONFIRMED -> metrics.sagaConfirmed(age);
+            case CANCELLED -> metrics.sagaCancelled(order.cancelReason(), age);
+            default -> { }
+        }
         log.info("Saga {} {} -> {}", saga.id(), saga.state(), moved.to());
     }
 
