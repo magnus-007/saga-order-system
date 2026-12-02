@@ -53,7 +53,8 @@ scripts/check-invariants.sh
 
 The chaos run places 10,000 orders while services are killed, database connections reset and
 Kafka stopped, then requires zero invariant violations (a summary lands in
-`chaos-tests/target/chaos-run.md`; `-Dchaos.orders=1000` for a shorter run):
+`chaos-tests/target/chaos-run.md`; `-Dchaos.orders=1000` for a shorter run). The M4 acceptance
+run's results are in [docs/results](docs/results/m4-chaos-run-10k.md):
 
 ```bash
 mvn -Pchaos -pl chaos-tests verify

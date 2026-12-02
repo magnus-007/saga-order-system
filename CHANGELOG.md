@@ -26,6 +26,11 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
   `postgres-proxy`. Existing stacks: rerun `deploy/up.sh`, then `docker compose restart postgres`.
 - ADR-0011 accepted by the owner.
 
+### Known issues
+- Under sustained overload (orders placed at about twice the drain rate) saga progress slows
+  and can stall until the services restart; no invariant is violated. Tracked for M5's load
+  work (ADR-0012, "Known issue").
+
 ### Added — M3 Orchestrator and compensations
 - Full saga state machine (spec section 8) with an exhaustive state × input test; the charge is
   the pivot.

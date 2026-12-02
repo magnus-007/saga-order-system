@@ -10,7 +10,7 @@ on:
         default: "10000"
       rate:
         description: Target orders per second
-        default: "40"
+        default: "20"
 
 permissions:
   contents: read

@@ -8,7 +8,7 @@ invariants over the whole database as read-only users; any violation fails the b
 
 The [chaos run](../chaos-tests/src/test/java/dev/sagaorders/chaos/ChaosRunE2ETest.java)
 (`mvn -Pchaos -pl chaos-tests verify`) combines rows 3, 6–10 at random points in a stream of
-10,000 orders and requires zero violations at the end.
+10,000 orders and requires zero violations at the end ([M4 results](results/m4-chaos-run-10k.md)).
 
 | # | Failure | How it is injected | Expected outcome | Test | Status |
 |---|---|---|---|---|---|

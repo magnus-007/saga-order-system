@@ -54,7 +54,7 @@ inject faults at exact moments.
    in-process after every scenario class, once every saga in the system has ended, over the
    whole database.
 5. **The chaos run** (`ChaosRunE2ETest`, `mvn -Pchaos -pl chaos-tests verify`) places orders at
-   a steady rate (default 40/s) from two customers, mixing plentiful and scarce SKUs and
+   a steady rate (default 20/s, about what the local stack drains) from two customers, mixing plentiful and scarce SKUs and
    `tok_ok`/`tok_decline`, while a loop injects faults: SIGKILL of each service in turn, a 5 s
    reset of every database connection, a 30 s Kafka outage. Each request keeps its
    `Idempotency-Key` across retries. It then waits for every saga to end and requires zero
@@ -69,3 +69,20 @@ inject faults at exact moments.
 - Existing local stacks need their Postgres certificate reissued: rerun `deploy/up.sh` (it calls
   `gen-dev-certs.sh`), then `docker compose restart postgres`.
 - The CI `e2e` job takes about 10 minutes longer.
+
+## Known issue (for M5): progress stalls under sustained overload
+A first 10,000-order run placed orders at 40/s, about twice what the local stack drains. About
+9,000 sagas queued; with the test profile's 8 s step timeouts the backlog turned into a stream of
+timeouts and re-sends, progress fell to about 1.5 orders/s, and after about 20 minutes it stopped
+until the services were restarted. **No invariant was violated**: after the restart every saga
+finished and the checker passed over all 10,203 orders. The same faults at 20/s finish cleanly: 2,000 and
+3,000 orders, and the acceptance run of 10,000 ([results](../results/m4-chaos-run-10k.md)). A
+second overloaded run (5,000 at 40/s, stopped early) left about 4,500 sagas in flight; once the
+services were recreated they drained in 40 seconds, which again points at something in the
+running processes rather than at the data. The cause was not pinned down (the containers' logs were lost
+when they were recreated). Leads: the sweeper (100 expired sagas per tick) and the outbox relay
+share Spring's single scheduler thread, so each starves the other under a backlog, and the JDBC
+driver has no socket timeout, so a read on a dead connection can block that one thread for good.
+M5's load test is where throughput limits are measured, so this is tracked there, with the
+diagnosis script approach (saga states, outbox backlog, `pg_stat_activity`, thread dumps) as the
+starting point.

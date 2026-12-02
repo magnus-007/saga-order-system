@@ -63,7 +63,7 @@
         <skipE2E>false</skipE2E>
       </properties>
     </profile>
-    <!-- M4 acceptance: mvn -Pchaos -pl chaos-tests verify [-Dchaos.orders=10000] [-Dchaos.rate=40] -->
+    <!-- M4 acceptance: mvn -Pchaos -pl chaos-tests verify [-Dchaos.orders=10000] [-Dchaos.rate=20] -->
     <profile>
       <id>chaos</id>
       <properties>

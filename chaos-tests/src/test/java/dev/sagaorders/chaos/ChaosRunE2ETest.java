@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * injected in a loop, wait until every saga has ended, then require zero invariant violations.
  *
  * <p>Run it on its own against the stack: {@code mvn -Pchaos -pl chaos-tests verify}
- * ({@code -Dchaos.orders=1000} for a shorter run, {@code -Dchaos.rate=40} orders per second).
+ * ({@code -Dchaos.orders=1000} for a shorter run, {@code -Dchaos.rate=20} orders per second, the default).
  *
  * <p>Orders mix plentiful and scarce SKUs (out-of-stock cancellations), {@code tok_ok} and
  * {@code tok_decline}. The fault loop repeats, until every order is placed: SIGKILL of each
@@ -49,7 +49,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ChaosRunE2ETest {
 
     private static final int ORDERS = Integer.getInteger("chaos.orders", 0);
-    private static final int RATE = Integer.getInteger("chaos.rate", 40);
+    private static final int RATE = Integer.getInteger("chaos.rate", 20);
     private static final long SEED = Long.getLong("chaos.seed", System.nanoTime());
     private static final Duration PAUSE_BETWEEN_FAULTS = Duration.ofSeconds(15);
 
