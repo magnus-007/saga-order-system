@@ -53,7 +53,7 @@ class OutboxRelayTest extends ApiTestBase {
     private OutboxRelay relay(boolean duplicate) {
         return new OutboxRelay(jdbc, kafka, tx, new MessagingProperties(
                 new MessagingProperties.Relay(true, 100, Duration.ofSeconds(5)),
-                new MessagingProperties.Test(duplicate), Duration.ofDays(7)));
+                new MessagingProperties.Test(duplicate, ""), Duration.ofDays(7)));
     }
 
     private UUID write(UUID orderId) {
