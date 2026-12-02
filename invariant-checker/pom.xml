@@ -10,7 +10,47 @@
     <relativePath>../pom.xml</relativePath>
   </parent>
   <artifactId>invariant-checker</artifactId>
-  <description>CLI that verifies cross-service invariants with read-only database users (built in M4).</description>
+  <description>CLI that verifies cross-service invariants with read-only database users.</description>
+
   <dependencies>
+    <dependency>
+      <groupId>org.postgresql</groupId>
+      <artifactId>postgresql</artifactId>
+    </dependency>
+    <!-- Tests run the services' real Flyway migrations against the same Postgres setup as the stack. -->
+    <dependency>
+      <groupId>dev.sagaorders</groupId>
+      <artifactId>test-support</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.flywaydb</groupId>
+      <artifactId>flyway-database-postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <!-- The plain jar stays the library chaos-tests uses; the runnable one gets the -exec classifier. -->
+      <plugin>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <mainClass>dev.sagaorders.invariants.Main</mainClass>
+          <classifier>exec</classifier>
+        </configuration>
+        <executions>
+          <execution>
+            <goals><goal>repackage</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>
