@@ -1,6 +1,6 @@
 # ADR-0011: M3 implementation choices
 
-- Status: proposed (owner to review)
+- Status: accepted (owner, 2026-12-02)
 - Date: 2026-12-01
 
 ## Context

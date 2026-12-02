@@ -2,6 +2,7 @@ package dev.sagaorders.chaos;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Duration;
@@ -14,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * which answers after 40 s in the test profile, past the 24 s the charging step waits in all.
  * Expected: refund issued, order CANCELLED, payment REFUNDED.
  */
+@ExtendWith(InvariantsHold.class)
 class Row04LateChargeE2ETest {
 
     @BeforeAll

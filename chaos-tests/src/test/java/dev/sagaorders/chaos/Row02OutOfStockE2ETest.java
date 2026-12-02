@@ -2,6 +2,7 @@ package dev.sagaorders.chaos;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.time.Duration;
 import java.util.Map;
@@ -10,6 +11,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Failure-matrix row 2: out of stock (on-hand 0). Order CANCELLED, payment never called. */
+@ExtendWith(InvariantsHold.class)
 class Row02OutOfStockE2ETest {
 
     @BeforeAll

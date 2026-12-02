@@ -2,6 +2,7 @@ package dev.sagaorders.chaos;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Failure-matrix row 12: same idempotency key twice. One order; the repeat returns the same orderId. */
+@ExtendWith(InvariantsHold.class)
 class Row12IdempotencyKeyE2ETest {
 
     private static final String BODY_TEMPLATE =

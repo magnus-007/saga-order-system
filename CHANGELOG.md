@@ -4,6 +4,33 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Added — M4 Failure testing and invariants
+- `invariant-checker`: CLI (`scripts/check-invariants.sh`) that checks the five invariants of
+  spec section 12 as the read-only database users, over TLS with full verification; exit 0/1/2.
+  `chaos-tests` runs it after every scenario once all sagas have ended.
+- Failure-matrix rows 6–9 end to end: crash before publish, crash before offset commit, Kafka
+  down for 60 s, database connections reset. All 12 rows are now automated.
+- Toxiproxy (`postgres-proxy`) between the services and Postgres in the test profile; TLS
+  passes through and is still verified.
+- Chaos run (`mvn -Pchaos -pl chaos-tests verify`): 10,000 orders while services are killed,
+  database connections reset and Kafka stopped; requires zero invariant violations and nothing
+  dead-lettered. CI runs 1,000 orders on every push and the full run on demand (`chaos.yml`).
+- Test hook `saga.messaging.test.crash-before-ack` (row 7); inbox log lines carry the message id.
+- ADR-0012.
+
+### Changed
+- Transient database errors in consumers are retried with backoff (capped at 30 s) until they
+  succeed instead of going to the DLQ after 3 attempts, which could strand a saga after the
+  pivot (ADR-0012, approved by the owner; changes spec section 9).
+- `gen-dev-certs.sh` reissues a certificate whose names changed; the Postgres certificate adds
+  `postgres-proxy`. Existing stacks: rerun `deploy/up.sh`, then `docker compose restart postgres`.
+- ADR-0011 accepted by the owner.
+
+### Known issues
+- Under sustained overload (orders placed at about twice the drain rate) saga progress slows
+  and can stall until the services restart; no invariant is violated. Tracked for M5's load
+  work (ADR-0012, "Known issue").
+
 ### Added — M3 Orchestrator and compensations
 - Full saga state machine (spec section 8) with an exhaustive state × input test; the charge is
   the pivot.

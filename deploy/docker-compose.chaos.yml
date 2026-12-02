@@ -1,0 +1,10 @@
+# The 10,000-order chaos run (ChaosRunE2ETest, spec section 13 M4): the test profile with the
+# per-customer rate limit lifted so the run is bounded by the system, not the limiter.
+# Applied by chaos-tests on top of docker-compose.yml and docker-compose.test.yml.
+services:
+  order-service:
+    environment: { SAGA_STACK_PROFILE: test+chaos, SAGA_ORDERS_RATE_LIMIT_PER_MINUTE: "1000000" }
+  inventory-service:
+    environment: { SAGA_STACK_PROFILE: test+chaos }
+  payment-service:
+    environment: { SAGA_STACK_PROFILE: test+chaos }

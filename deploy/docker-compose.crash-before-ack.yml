@@ -1,0 +1,10 @@
+# Failure-matrix row 7: inventory-service halts (like kill -9) right after committing the
+# first handling of each CommitStock, before the Kafka offset is committed; Docker restarts it.
+# Applied by chaos-tests on top of docker-compose.yml and docker-compose.test.yml.
+services:
+  order-service:
+    environment: { SAGA_STACK_PROFILE: test+crash-before-ack }
+  inventory-service:
+    environment: { SAGA_STACK_PROFILE: test+crash-before-ack, SAGA_MESSAGING_TEST_CRASH_BEFORE_ACK: CommitStock }
+  payment-service:
+    environment: { SAGA_STACK_PROFILE: test+crash-before-ack }

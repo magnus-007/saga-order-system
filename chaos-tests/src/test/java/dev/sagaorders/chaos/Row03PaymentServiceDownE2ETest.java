@@ -2,6 +2,7 @@ package dev.sagaorders.chaos;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Duration;
@@ -15,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * charge times out, the saga refunds or voids, stock is released, the order is CANCELLED, and
  * the late charge is rejected (the orchestrator ignores PaymentCharged while refunding).
  */
+@ExtendWith(InvariantsHold.class)
 class Row03PaymentServiceDownE2ETest {
 
     @BeforeAll

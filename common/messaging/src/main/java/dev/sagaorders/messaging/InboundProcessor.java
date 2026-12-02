@@ -8,6 +8,7 @@ import org.slf4j.MDC;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -26,11 +27,14 @@ public class InboundProcessor {
     private final Inbox inbox;
     private final TransactionTemplate tx;
     private final Counter duplicates;
+    private final Set<String> crashBeforeAck;
 
-    public InboundProcessor(MessageCodec codec, Inbox inbox, TransactionTemplate tx, MeterRegistry meters) {
+    public InboundProcessor(MessageCodec codec, Inbox inbox, TransactionTemplate tx, MeterRegistry meters,
+                            MessagingProperties props) {
         this.codec = codec;
         this.inbox = inbox;
         this.tx = tx;
+        this.crashBeforeAck = props.test().crashBeforeAckTypes();
         this.duplicates = Counter.builder("inbox.duplicates")
                 .description("Redelivered messages skipped by the inbox").register(meters);
     }
@@ -48,10 +52,17 @@ public class InboundProcessor {
                 return true;
             });
             if (Boolean.TRUE.equals(handled)) {
-                log.info("Handled {}", envelope.type());
+                log.info("Handled {} {}", envelope.type(), envelope.messageId());
+                if (crashBeforeAck.contains(envelope.type())) {
+                    // Failure-matrix row 7: die like kill -9 after the commit, before the offset
+                    // commit. Only first deliveries halt, so the redelivery after restart passes.
+                    log.error("TEST HOOK crash-before-ack: halting after committing {} {}", envelope.type(),
+                            envelope.messageId());
+                    Runtime.getRuntime().halt(137);
+                }
             } else {
                 duplicates.increment();
-                log.info("Skipped duplicate {}", envelope.type());
+                log.info("Skipped duplicate {} {}", envelope.type(), envelope.messageId());
             }
         }
         if (ack != null) {

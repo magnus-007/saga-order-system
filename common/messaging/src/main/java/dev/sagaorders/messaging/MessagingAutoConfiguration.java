@@ -17,6 +17,8 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.support.ExponentialBackOffWithMaxRetries;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.backoff.BackOff;
+import org.springframework.util.backoff.ExponentialBackOff;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Wires the messaging building blocks into any service that has this module on its classpath. */
@@ -50,14 +52,17 @@ public class MessagingAutoConfiguration {
 
     @Bean
     InboundProcessor inboundProcessor(MessageCodec codec, Inbox inbox, TransactionTemplate tx,
-                                      ObjectProvider<MeterRegistry> meters) {
-        return new InboundProcessor(codec, inbox, tx, meters.getIfAvailable(SimpleMeterRegistry::new));
+                                      ObjectProvider<MeterRegistry> meters, MessagingProperties props) {
+        return new InboundProcessor(codec, inbox, tx, meters.getIfAvailable(SimpleMeterRegistry::new), props);
     }
 
     /**
-     * Spec section 9: transient errors retry with exponential backoff, 3 attempts in all; poison
-     * messages go to {@code <topic>.dlq} at once with the error in headers; every DLQ message
-     * raises {@code dlq_messages_total}. Boot plugs this bean into the listener containers.
+     * Spec section 9 as amended by ADR-0012. Transient errors (database unreachable, lock or
+     * version conflict; see {@link TransientErrors}) retry with exponential backoff capped at
+     * 30 s until they succeed, holding the partition, and never reach the DLQ. Other errors
+     * retry 3 attempts in all, then go to {@code <topic>.dlq}. Poison messages go to the DLQ at
+     * once with the error in headers. Every DLQ message raises {@code dlq_messages_total}. Boot
+     * plugs this bean into the listener containers.
      */
     @Bean
     DefaultErrorHandler kafkaErrorHandler(KafkaTemplate<String, String> kafka, ObjectProvider<MeterRegistry> meters) {
@@ -75,7 +80,15 @@ public class MessagingAutoConfiguration {
                     .description("Messages sent to a dead-letter topic").register(registry).increment();
         }, backOff);
         handler.addNotRetryableExceptions(PoisonMessageException.class);
+        handler.setBackOffFunction((record, ex) -> TransientErrors.isTransient(ex) ? untilItWorks() : null);
         return handler;
+    }
+
+    /** Unbounded attempts: 0.5 s, 1 s, 2 s, ... capped at 30 s (well under max.poll.interval.ms). */
+    static BackOff untilItWorks() {
+        ExponentialBackOff backOff = new ExponentialBackOff(500, 2.0);
+        backOff.setMaxInterval(30_000);
+        return backOff;
     }
 
     private static String rootMessage(Throwable t) {

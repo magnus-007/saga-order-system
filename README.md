@@ -5,8 +5,8 @@ transaction. They use an orchestrated saga, a transactional outbox and idempoten
 The point of the project is to **prove correctness under failure**, so the failure tests are
 a deliverable.
 
-> Status: **M3 · Orchestrator and compensations** (full saga with compensations and timeouts;
-> failure-matrix rows 1–5 and 10–12 automated). See
+> Status: **M4 · Failure testing and invariants** (all 12 failure-matrix rows automated, an
+> invariant checker run after every scenario, and a 10,000-order chaos run). See
 > [the milestones](#milestones).
 
 ## Quick start
@@ -41,6 +41,23 @@ End-to-end tests and failure-matrix scenarios run against the running stack:
 
 ```bash
 mvn -q -DskipTests install && mvn -Pe2e -pl chaos-tests verify
+```
+
+After each scenario the [invariant checker](invariant-checker) verifies, as read-only database
+users, that no stock or money leaked. Run it yourself at any time (exit status 0 means every
+invariant holds):
+
+```bash
+scripts/check-invariants.sh
+```
+
+The chaos run places 10,000 orders while services are killed, database connections reset and
+Kafka stopped, then requires zero invariant violations (a summary lands in
+`chaos-tests/target/chaos-run.md`; `-Dchaos.orders=1000` for a shorter run). The M4 acceptance
+run's results are in [docs/results](docs/results/m4-chaos-run-10k.md):
+
+```bash
+mvn -Pchaos -pl chaos-tests verify
 ```
 
 Tear down (`-v` also deletes the data volumes):
@@ -81,8 +98,8 @@ common/web-security   shared Keycloak JWT validation and problem+json errors
 order-service         public API, order domain, saga orchestrator
 inventory-service     stock and reservations
 payment-service       payments, fake provider
-invariant-checker     cross-service invariant CLI                          (M4)
-chaos-tests           end-to-end tests and failure-matrix scenarios (-Pe2e)
+invariant-checker     cross-service invariant CLI (read-only DB users)
+chaos-tests           end-to-end tests, failure matrix (-Pe2e), chaos run (-Pchaos)
 load-tests            k6 scripts                                           (M5)
 deploy/               Compose stack, Kafka/Postgres/Keycloak/OTel config, scripts
 docs/adr              architecture decision records
@@ -105,7 +122,8 @@ nothing else, and ArchUnit tests enforce this.
 - [ADR-0008](docs/adr/0008-outbox-trace-parent.md): the outbox stores the W3C traceparent
 - [ADR-0009](docs/adr/0009-management-port.md): health and metrics on an internal management port
 - [ADR-0010](docs/adr/0010-m2-implementation-choices.md): M2 implementation choices
-- [ADR-0011](docs/adr/0011-m3-implementation-choices.md): M3 implementation choices (*proposed*)
+- [ADR-0011](docs/adr/0011-m3-implementation-choices.md): M3 implementation choices
+- [ADR-0012](docs/adr/0012-m4-implementation-choices.md): M4 implementation choices; transient errors retried, never dead-lettered (*proposed*)
 
 ## Milestones
 
@@ -114,8 +132,8 @@ nothing else, and ArchUnit tests enforce this.
 | M0 | Foundations | done |
 | M1 | Domains and APIs, no messaging | done |
 | M2 | Messaging backbone | done |
-| M3 | Orchestrator and compensations | in review |
-| M4 | Failure testing and invariants | |
+| M3 | Orchestrator and compensations | done |
+| M4 | Failure testing and invariants | in review |
 | M5 | Observability and load | |
 | M6 | Write-up and polish | |
 
