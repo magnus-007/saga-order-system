@@ -5,8 +5,62 @@ transaction. They use an orchestrated saga, a transactional outbox and idempoten
 The point of the project is to **prove correctness under failure**, so the failure tests are
 a deliverable.
 
-> Status: **M5 · Observability and load** (saga and outbox metrics, a Grafana dashboard,
-> alerts, JSON logs, a k6 load test). See [the milestones](#milestones).
+> Status: **v1 complete** (milestones M0–M6). Write-up:
+> [Sagas and CICS units of work](docs/writeup-sagas-and-cics.md).
+
+## One-command demo
+
+```bash
+scripts/demo.sh
+```
+
+It brings the whole stack up (generating secrets and dev certificates on first run), places
+three orders that end three ways (confirmed, card declined, out of stock), prints each saga's
+steps and the stock, and finishes with the invariant checker proving no stock or money leaked.
+Prerequisites are below.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  client([Client]) -- "HTTPS + JWT" --> order
+  keycloak[Keycloak] -. "JWKS over HTTPS" .- order
+  subgraph order[order-service]
+    api[Orders API] --> orch[Saga orchestrator]
+  end
+  order -- "TLS" --> odb[(orders_db)]
+  inventory[inventory-service] -- "TLS" --> idb[(inventory_db)]
+  payment[payment-service] -- "TLS" --> pdb[(payments_db)]
+  order -- "outbox relay" --> kafka{{"Kafka (SASL_SSL, ACLs)"}}
+  kafka -- "inventory.commands" --> inventory
+  kafka -- "payment.commands" --> payment
+  inventory -- "outbox relay" --> kafka
+  payment -- "outbox relay" --> kafka
+  kafka -- "order.saga-replies" --> order
+```
+
+Each service owns its database and talks to the others only through Kafka. Every change and the
+message it produces commit together in one local transaction (transactional outbox); a relay
+publishes afterwards. Consumers record each message id in the same transaction as their change
+(inbox), so redeliveries are harmless. The orchestrator drives each order through a state
+machine ([SagaStateMachine](order-service/src/main/java/dev/sagaorders/order/domain/SagaStateMachine.java)): reserve stock, charge (the pivot), commit
+stock; any failure before the pivot releases and refunds instead.
+
+## What is proven
+
+- **All 12 failure scenarios** have an automated end-to-end test: payment declined, out of stock,
+  payment down, late charge, duplicate delivery, crash before publish, crash before offset
+  commit, Kafka down, database connections reset, orchestrator crash, race for the last unit,
+  repeated idempotency key. See the [failure matrix](docs/failure-matrix.md).
+- **An independent invariant checker** audits all three databases as read-only users after every
+  scenario: reserved stock matches held reservations, confirmed orders are charged exactly their
+  total and their stock committed, cancelled orders keep neither, money taken equals confirmed
+  value.
+- **10,000 orders under continuous faults** (services killed, connections reset, Kafka stopped):
+  zero violations, at 20 and at 40 orders/s
+  ([M4](docs/results/m4-chaos-run-10k.md), [M5](docs/results/m5-chaos-run-10k-40ps.md)).
+- **Measured performance** ([load test](docs/results/m5-load-test.md)) and a
+  [security review](docs/security-review.md).
 
 ## Quick start
 
@@ -115,10 +169,12 @@ inventory-service     stock and reservations
 payment-service       payments, fake provider
 invariant-checker     cross-service invariant CLI (read-only DB users)
 chaos-tests           end-to-end tests, failure matrix (-Pe2e), chaos run (-Pchaos)
-load-tests            k6 scripts                                           (M5)
+load-tests            k6 load test (load-tests/run.sh)
 deploy/               Compose stack, Kafka/Postgres/Keycloak/OTel config, scripts
 docs/adr              architecture decision records
 docs/learning         concept notes per milestone
+docs/results          chaos-run and load-test results
+scripts/demo.sh       the one-command demo
 ```
 
 Each service uses `api → application → domain ← infrastructure`. `domain` depends on
@@ -150,10 +206,10 @@ nothing else, and ArchUnit tests enforce this.
 | M2 | Messaging backbone | done |
 | M3 | Orchestrator and compensations | done |
 | M4 | Failure testing and invariants | done |
-| M5 | Observability and load | in review |
-| M6 | Write-up and polish | |
+| M5 | Observability and load | done |
+| M6 | Write-up and polish | in review |
 
-The failure matrix, the results and the one-command demo arrive with M3–M6.
+Concept notes for each milestone are in [docs/learning](docs/learning).
 
 ## Licence
 

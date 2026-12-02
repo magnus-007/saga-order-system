@@ -4,6 +4,13 @@ All notable changes are recorded here. Format: [Keep a Changelog](https://keepac
 
 ## [Unreleased]
 
+### Added — M6 Write-up and polish
+- One-command demo: `scripts/demo.sh` brings the stack up, runs three sagas that end three ways
+  and finishes with the invariant check.
+- README: architecture diagram, what is proven, results, links to the failure matrix and ADRs.
+- Write-up: [Sagas and CICS units of work](docs/writeup-sagas-and-cics.md).
+- Final security review against spec section 10: [docs/security-review.md](docs/security-review.md).
+
 ### Added — M5 Observability and load
 - Metrics (spec section 11): `saga_started_total`, `saga_completed_total`,
   `saga_compensated_total{reason}`, `saga_duration_seconds` (histogram), recorded after commit;
