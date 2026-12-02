@@ -57,7 +57,7 @@ printf '  %-30s %s\n' "2 x $BOOK, card ok" "$OK" "1 x $BOOK, card declined" "$DE
 
 bold "4/5  Following the sagas ..."
 for id in "$OK" "$DECLINED" "$NO_STOCK"; do
-  for _ in $(seq 1 60); do
+  for _ in $(seq 1 180); do  # a busy stack can take a while; an idle one answers in about a second
     order=$(api GET "https://localhost:8080/api/v1/orders/$id" "$CUSTOMER")
     [[ "$(field status "$order")" != PENDING ]] && break
     sleep 1
