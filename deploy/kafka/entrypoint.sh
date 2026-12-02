@@ -44,6 +44,11 @@ super.users=User:admin;User:CN=kafka
 
 auto.create.topics.enable=false
 num.partitions=6
+# A single node is both broker and controller and heartbeats to itself over TLS. With the
+# default 9 s session, a few seconds of CPU starvation under load fenced the only broker, which
+# dropped leadership of every partition and stranded a consumer group (ADR-0013).
+broker.session.timeout.ms=30000
+broker.heartbeat.interval.ms=3000
 default.replication.factor=1
 min.insync.replicas=1
 offsets.topic.replication.factor=1

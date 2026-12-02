@@ -7,10 +7,13 @@ import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
@@ -43,6 +46,21 @@ public class MessagingAutoConfiguration {
     OutboxRelay outboxRelay(JdbcClient jdbc, KafkaTemplate<String, String> kafka, TransactionTemplate tx,
                             MessagingProperties props) {
         return new OutboxRelay(jdbc, kafka, tx, props);
+    }
+
+    @Bean
+    OutboxMetrics outboxMetrics(JdbcClient jdbc, ObjectProvider<MeterRegistry> meters) {
+        return new OutboxMetrics(jdbc, meters.getIfAvailable(SimpleMeterRegistry::new), java.time.Clock.systemUTC());
+    }
+
+    /** Restarts a listener stranded without partitions (ADR-0013). On unless turned off. */
+    @Bean
+    @ConditionalOnProperty(name = "saga.messaging.consumer-watchdog.enabled", matchIfMissing = true)
+    ConsumerWatchdog consumerWatchdog(ObjectProvider<KafkaListenerEndpointRegistry> registry,
+                                      ObjectProvider<MeterRegistry> meters,
+                                      @Value("${saga.messaging.consumer-watchdog.unassigned-for:PT60S}") java.time.Duration unassignedFor) {
+        return new ConsumerWatchdog(registry, unassignedFor, java.time.Clock.systemUTC(),
+                meters.getIfAvailable(SimpleMeterRegistry::new));
     }
 
     @Bean

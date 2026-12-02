@@ -63,19 +63,22 @@ class JdbcSagaRepository implements SagaRepository {
     }
 
     @Override
-    public void moveTo(SagaRecord saga, SagaState to, Duration timeout, UUID triggerMessageId, String note) {
-        int updated = jdbc.sql("""
+    public Duration moveTo(SagaRecord saga, SagaState to, Duration timeout, UUID triggerMessageId, String note) {
+        // RETURNING the saga's age on the database clock, for saga_duration_seconds.
+        Optional<Double> ageSeconds = jdbc.sql("""
                         UPDATE saga_instances
                         SET state = :to, attempt = 0, updated_at = now(), version = version + 1,
                             deadline_at = CASE WHEN CAST(:secs AS DOUBLE PRECISION) IS NULL THEN NULL
                                                ELSE now() + make_interval(secs => CAST(:secs AS DOUBLE PRECISION)) END
-                        WHERE id = :id AND version = :version""")
+                        WHERE id = :id AND version = :version
+                        RETURNING extract(epoch FROM now() - created_at)::float8""")
                 .param("to", to.name())
                 .param("secs", to.isTerminal() ? null : seconds(timeout))
                 .param("id", saga.id()).param("version", saga.version())
-                .update();
-        requireUpdated(updated, saga);
+                .query(Double.class).optional();
+        requireUpdated(ageSeconds.isPresent() ? 1 : 0, saga);
         appendLog(saga.id(), saga.state(), to, triggerMessageId, note);
+        return Duration.ofNanos(Math.round(ageSeconds.get() * 1e9));
     }
 
     @Override

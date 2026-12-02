@@ -5,9 +5,8 @@ transaction. They use an orchestrated saga, a transactional outbox and idempoten
 The point of the project is to **prove correctness under failure**, so the failure tests are
 a deliverable.
 
-> Status: **M4 · Failure testing and invariants** (all 12 failure-matrix rows automated, an
-> invariant checker run after every scenario, and a 10,000-order chaos run). See
-> [the milestones](#milestones).
+> Status: **M5 · Observability and load** (saga and outbox metrics, a Grafana dashboard,
+> alerts, JSON logs, a k6 load test). See [the milestones](#milestones).
 
 ## Quick start
 
@@ -59,6 +58,22 @@ run's results are in [docs/results](docs/results/m4-chaos-run-10k.md):
 ```bash
 mvn -Pchaos -pl chaos-tests verify
 ```
+
+Load test (k6 in a container; results in `load-tests/results/`) and the dashboard to watch it
+on (http://localhost:3000, "Saga overview"; the Grafana password is in `deploy/.env`):
+
+```bash
+load-tests/run.sh 30   # peak orders per second
+```
+
+| Measured locally (4 CPU) | Result |
+|---|---|
+| `POST /api/v1/orders` at up to 30/s | p50 13.6 ms, p95 189 ms, p99 578 ms, 0 errors |
+| Saga duration up to 18 orders/s | p50 0.8 s, p95 1.5 s |
+| Saga throughput ceiling | about 22 orders/s |
+| 10,000 orders at 40/s with faults | 0 invariant violations, 0 dead letters |
+
+Details: [docs/results/m5-load-test.md](docs/results/m5-load-test.md).
 
 Tear down (`-v` also deletes the data volumes):
 
@@ -123,7 +138,8 @@ nothing else, and ArchUnit tests enforce this.
 - [ADR-0009](docs/adr/0009-management-port.md): health and metrics on an internal management port
 - [ADR-0010](docs/adr/0010-m2-implementation-choices.md): M2 implementation choices
 - [ADR-0011](docs/adr/0011-m3-implementation-choices.md): M3 implementation choices
-- [ADR-0012](docs/adr/0012-m4-implementation-choices.md): M4 implementation choices; transient errors retried, never dead-lettered (*proposed*)
+- [ADR-0012](docs/adr/0012-m4-implementation-choices.md): M4 implementation choices; transient errors retried, never dead-lettered
+- [ADR-0013](docs/adr/0013-m5-implementation-choices.md): M5 implementation choices; the overload stall diagnosed and fixed (*proposed*)
 
 ## Milestones
 
@@ -133,8 +149,8 @@ nothing else, and ArchUnit tests enforce this.
 | M1 | Domains and APIs, no messaging | done |
 | M2 | Messaging backbone | done |
 | M3 | Orchestrator and compensations | done |
-| M4 | Failure testing and invariants | in review |
-| M5 | Observability and load | |
+| M4 | Failure testing and invariants | done |
+| M5 | Observability and load | in review |
 | M6 | Write-up and polish | |
 
 The failure matrix, the results and the one-command demo arrive with M3–M6.

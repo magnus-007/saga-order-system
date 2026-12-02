@@ -5,6 +5,7 @@ import dev.sagaorders.order.application.SagaRepository;
 import dev.sagaorders.order.application.SagaTimeouts;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -44,8 +45,12 @@ class SagaSweeper {
             return;
         }
         for (UUID id : sagas.dueSagaIds(100)) {
-            try {
-                tx.executeWithoutResult(s -> sagas.lockIfDue(id).ifPresent(orchestrator::onDeadline));
+            try (var a = MDC.putCloseable("sagaId", id.toString())) {
+                tx.executeWithoutResult(s -> sagas.lockIfDue(id).ifPresent(saga -> {
+                    try (var b = MDC.putCloseable("orderId", saga.orderId().toString())) {
+                        orchestrator.onDeadline(saga);
+                    }
+                }));
             } catch (RuntimeException e) {
                 log.warn("Timeout handling for saga {} failed; will retry: {}", id, e.toString());
             }

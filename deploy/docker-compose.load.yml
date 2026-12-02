@@ -1,0 +1,5 @@
+# Load-test profile (load-tests/run.sh, M5). The production defaults (30 s step timeout) with
+# the per-customer rate limit lifted, so the measurement is of the system, not the limiter.
+services:
+  order-service:
+    environment: { SAGA_STACK_PROFILE: load, SAGA_ORDERS_RATE_LIMIT_PER_MINUTE: "1000000" }

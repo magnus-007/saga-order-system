@@ -29,8 +29,10 @@ public interface SagaRepository {
      * Moves the saga and logs the step. A non-terminal state gets a fresh deadline and a reset
      * attempt counter. Fails if the saga changed since it was read (optimistic locking), so the
      * triggering message is retried on fresh state.
+     *
+     * @return how long ago the saga started, on the database clock
      */
-    void moveTo(SagaRecord saga, SagaState to, Duration timeout, UUID triggerMessageId, String note);
+    Duration moveTo(SagaRecord saga, SagaState to, Duration timeout, UUID triggerMessageId, String note);
 
     /** Same state, one more re-send, new deadline; logs the step. Optimistic like moveTo. */
     void rescheduled(SagaRecord saga, Duration nextDeadlineIn, String note);

@@ -1,0 +1,24 @@
+# The documented alerts of spec section 11. Evaluated by Prometheus and shown on its Alerts page
+# and on the Grafana dashboard; not wired to a pager in v1.
+groups:
+  - name: saga
+    rules:
+      - alert: OutboxLagHigh
+        expr: max by (instance) (outbox_publish_lag_seconds) > 30
+        for: 30s
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: oldest unpublished outbox row is {{ $value | humanizeDuration }} old"
+          description: The relay is not keeping up or cannot reach Kafka. Check the broker and the relay's logs.
+      - alert: DeadLetteredMessage
+        expr: sum by (instance, topic) (increase(dlq_messages_total[5m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.instance }}: a message from {{ $labels.topic }} went to its dead-letter topic"
+          description: Poison or repeatedly failing messages are never retried automatically; inspect <topic>.dlq.
+      - alert: SagaStuck
+        expr: max(saga_oldest_in_flight_seconds) > 600
+        labels: { severity: warning }
+        annotations:
+          summary: "A saga has not finished after {{ $value | humanizeDuration }}"
+          description: "Find it with GET /admin/v1/sagas/{orderId}; its step log shows the step it waits on."

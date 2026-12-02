@@ -33,6 +33,8 @@ x-service-env: &service-env
   OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
   OTEL_METRICS_EXPORTER: none
   OTEL_LOGS_EXPORTER: none
+  # JSON log lines with orderId, sagaId, messageId and traceId (spec section 11).
+  LOGGING_STRUCTURED_FORMAT_CONSOLE: logstash
   # The outbox relay polls every 200 ms; tracing each poll would bury the saga traces.
   OTEL_INSTRUMENTATION_SPRING_SCHEDULING_ENABLED: "false"
 
@@ -170,6 +172,7 @@ services:
     image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - ./certs/ca.crt:/etc/prometheus/ca.crt:ro
       - promdata:/prometheus
     ports: ["127.0.0.1:9090:9090"]
