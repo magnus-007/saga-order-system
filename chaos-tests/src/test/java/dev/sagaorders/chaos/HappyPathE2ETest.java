@@ -1,6 +1,7 @@
 package dev.sagaorders.chaos;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import tools.jackson.databind.JsonNode;
 
 import java.net.URI;
@@ -21,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * M2 acceptance: an order placed through the public API is reserved, charged and committed
  * across three services over Kafka, and one trace in Jaeger spans all three.
  */
+@ExtendWith(InvariantsHold.class)
 class HappyPathE2ETest {
 
     @org.junit.jupiter.api.BeforeAll

@@ -4,16 +4,47 @@
 #   step timeout 8 s  -> a step gives up after 3 x 8 s = 24 s
 #   tok_slow 40 s     -> the charge succeeds after the saga gave up (failure-matrix row 4)
 #   rate limit 600/min -> failure-matrix row 11 places 50 orders at once
+# The services reach Postgres through Toxiproxy (postgres-proxy) so tests can cut or reset
+# their database connections (failure-matrix row 9). TLS passes through the proxy untouched;
+# the Postgres certificate carries the postgres-proxy name, so verify-full still holds.
 services:
+  postgres-proxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0@sha256:5d3dae09bc185dcc5ff6cf43abf6062a4a720aff0c4306a471e773acdcd107aa
+    # The control API listens on the container's loopback only; tests drive it with
+    # `docker compose exec postgres-proxy /toxiproxy-cli`. Nothing is published to the host.
+    command: ["-host=127.0.0.1", "-config=/config/toxiproxy.json"]
+    user: "65534:65534"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    volumes:
+      - ./toxiproxy/toxiproxy.json:/config/toxiproxy.json:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "/toxiproxy-cli", "list"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   order-service:
+    depends_on:
+      postgres-proxy: { condition: service_healthy }
     environment:
       SAGA_STACK_PROFILE: test
       SAGA_TIMEOUTS_DEFAULT: PT8S
       SAGA_ORDERS_RATE_LIMIT_PER_MINUTE: "600"
+      ORDER_DB_URL: jdbc:postgresql://postgres-proxy:5432/orders_db?sslmode=verify-full&sslrootcert=/certs/ca.crt
   inventory-service:
+    depends_on:
+      postgres-proxy: { condition: service_healthy }
     environment:
       SAGA_STACK_PROFILE: test
+      INVENTORY_DB_URL: jdbc:postgresql://postgres-proxy:5432/inventory_db?sslmode=verify-full&sslrootcert=/certs/ca.crt
   payment-service:
+    depends_on:
+      postgres-proxy: { condition: service_healthy }
     environment:
       SAGA_STACK_PROFILE: test
       FAKE_PROVIDER_SLOW_DELAY: PT40S
+      PAYMENT_DB_URL: jdbc:postgresql://postgres-proxy:5432/payments_db?sslmode=verify-full&sslrootcert=/certs/ca.crt

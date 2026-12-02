@@ -2,6 +2,7 @@ package dev.sagaorders.chaos;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Duration;
@@ -19,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * and restarted. With inventory still down, only the restarted sweeper can move the saga: it
  * re-sends twice and then compensates. Inventory then returns and the saga finishes CANCELLED.
  */
+@ExtendWith(InvariantsHold.class)
 class Row10OrchestratorCrashE2ETest {
 
     @BeforeAll

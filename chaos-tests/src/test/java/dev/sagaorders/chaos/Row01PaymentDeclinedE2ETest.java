@@ -2,6 +2,7 @@ package dev.sagaorders.chaos;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Duration;
@@ -10,6 +11,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Failure-matrix row 1: payment declined (tok_decline). Stock released, order CANCELLED, no charge. */
+@ExtendWith(InvariantsHold.class)
 class Row01PaymentDeclinedE2ETest {
 
     @BeforeAll

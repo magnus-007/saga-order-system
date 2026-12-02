@@ -1,12 +1,9 @@
 package dev.sagaorders.chaos;
 
-import org.apache.kafka.clients.consumer.ConsumerRecord;
-import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.TopicPartition;
-import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import tools.jackson.databind.JsonNode;
 
 import java.sql.Connection;
@@ -17,7 +14,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Properties;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * the test hook that publishes every outbox message twice (deploy/docker-compose.duplicate.yml).
  * Expected: no double reservation, charge or state change.
  */
+@ExtendWith(InvariantsHold.class)
 class Row05DuplicateDeliveryE2ETest {
 
     @BeforeAll
@@ -97,37 +94,10 @@ class Row05DuplicateDeliveryE2ETest {
         }
     }
 
-    /** Reads the saga topics as the Kafka admin (SASL_SSL) and counts this order's messages by type. */
+    /** This order's messages on the saga topics, counted by type. */
     private static Map<String, Integer> countMessages(UUID orderId) {
-        Properties p = new Properties();
-        p.put("bootstrap.servers", "localhost:9094");
-        p.put("security.protocol", "SASL_SSL");
-        p.put("sasl.mechanism", "SCRAM-SHA-512");
-        p.put("sasl.jaas.config", "org.apache.kafka.common.security.scram.ScramLoginModule required username=\"admin\" password=\""
-                + Stack.env().get("KAFKA_ADMIN_PASSWORD") + "\";");
-        p.put("ssl.truststore.type", "PEM");
-        p.put("ssl.truststore.location", Stack.CA.toString());
-        p.put("key.deserializer", StringDeserializer.class.getName());
-        p.put("value.deserializer", StringDeserializer.class.getName());
-        p.put("enable.auto.commit", "false");
         Map<String, Integer> counts = new HashMap<>();
-        try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(p)) {
-            List<TopicPartition> partitions = new ArrayList<>();
-            for (String topic : List.of("inventory.commands", "payment.commands", "order.saga-replies", "order.events")) {
-                consumer.partitionsFor(topic).forEach(i -> partitions.add(new TopicPartition(topic, i.partition())));
-            }
-            consumer.assign(partitions);
-            consumer.seekToBeginning(partitions);
-            Map<TopicPartition, Long> end = consumer.endOffsets(partitions);
-            while (partitions.stream().anyMatch(tp -> consumer.position(tp) < end.get(tp))) {
-                for (ConsumerRecord<String, String> r : consumer.poll(Duration.ofSeconds(1))) {
-                    if (orderId.toString().equals(r.key())) {
-                        String type = Stack.JSON.readTree(r.value()).get("type").asString();
-                        counts.merge(type, 1, Integer::sum);
-                    }
-                }
-            }
-        }
+        KafkaProbe.messages(KafkaProbe.SAGA_TOPICS, List.of(orderId)).forEach(m -> counts.merge(m.type(), 1, Integer::sum));
         return counts;
     }
 }

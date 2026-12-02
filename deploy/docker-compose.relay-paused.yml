@@ -1,0 +1,6 @@
+# Failure-matrix row 6: order-service commits orders and their ReserveStock commands but its
+# outbox relay sends nothing, so the test can kill it with messages committed and unpublished.
+# Applied by chaos-tests on top of docker-compose.yml and docker-compose.test.yml.
+services:
+  order-service:
+    environment: { SAGA_STACK_PROFILE: test+relay-paused, SAGA_MESSAGING_RELAY_ENABLED: "false" }

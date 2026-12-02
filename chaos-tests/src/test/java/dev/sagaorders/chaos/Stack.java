@@ -157,7 +157,7 @@ final class Stack {
 
     // ---- Databases (read-only users, TLS verified against the dev CA) ---------------------
 
-    static Connection reader(String service) throws Exception {
+    static Connection reader(String service) throws java.sql.SQLException {
         String db = Map.of("order", "orders_db", "inventory", "inventory_db", "payment", "payments_db").get(service);
         Properties p = new Properties();
         p.setProperty("user", service + "_reader");
@@ -178,7 +178,10 @@ final class Stack {
     /** A profile is a set of Compose overlays on top of docker-compose.yml (see deploy/). */
     enum Profile {
         TEST("test", "docker-compose.test.yml"),
-        TEST_DUPLICATE("test+duplicate", "docker-compose.test.yml", "docker-compose.duplicate.yml");
+        TEST_DUPLICATE("test+duplicate", "docker-compose.test.yml", "docker-compose.duplicate.yml"),
+        TEST_RELAY_PAUSED("test+relay-paused", "docker-compose.test.yml", "docker-compose.relay-paused.yml"),
+        TEST_CRASH_BEFORE_ACK("test+crash-before-ack", "docker-compose.test.yml", "docker-compose.crash-before-ack.yml"),
+        TEST_CHAOS("test+chaos", "docker-compose.test.yml", "docker-compose.chaos.yml");
 
         final String marker;
         final List<String> overlays;
@@ -203,16 +206,75 @@ final class Stack {
         active = profile;
     }
 
+    /** Brings one service (back) up under {@code profile}, recreating it if its config differs. */
+    static synchronized void restartUnder(Profile profile, String service) {
+        composeWith(profile, "up", "-d", "--wait", "--wait-timeout", "300", service);
+        active = profile;
+    }
+
+    /** Kills a container (SIGKILL: no shutdown hooks, no flushes) and waits for it to be healthy again. */
+    static void killAndRestart(String service) {
+        composeActive("kill", service);
+        composeActive("up", "-d", "--wait", "--wait-timeout", "300", service);
+    }
+
+    /** Log lines of the given services since {@code since} (docker compose logs). */
+    static String logsSince(Instant since, String... services) {
+        List<String> args = new java.util.ArrayList<>(List.of("logs", "--no-color", "--since", since.toString()));
+        args.addAll(List.of(services));
+        return composeOutput(active == null ? Profile.TEST : active, args.toArray(String[]::new));
+    }
+
+    // ---- Toxiproxy between the services and Postgres (test profile) -------------------------
+
+    /** Every connection through postgres-proxy is reset (TCP RST) until the toxic is removed. */
+    static void resetDatabaseConnections(String toxicName) {
+        composeActive("exec", "-T", "postgres-proxy", "/toxiproxy-cli", "toxic", "add",
+                "--type", "reset_peer", "--attribute", "timeout=0", "--toxicName", toxicName, "postgres");
+    }
+
+    static void removeToxic(String toxicName) {
+        composeActive("exec", "-T", "postgres-proxy", "/toxiproxy-cli", "toxic", "remove",
+                "--toxicName", toxicName, "postgres");
+    }
+
+    // ---- read-only SQL ------------------------------------------------------------------------
+
+    /** A single number from a query run as the service's read-only user. UUID[] and String[] bind as SQL arrays. */
+    static long queryLong(String service, String sql, Object... params) {
+        try (Connection c = reader(service); java.sql.PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                Object p = params[i];
+                if (p instanceof UUID[] ids) {
+                    p = c.createArrayOf("uuid", ids);
+                } else if (p instanceof String[] texts) {
+                    p = c.createArrayOf("text", texts);
+                }
+                ps.setObject(i + 1, p);
+            }
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException(sql, e);
+        }
+    }
+
     /** Runs docker compose with the active profile's overlays (so containers are not recreated). */
     static void composeActive(String... args) {
         composeWith(active == null ? Profile.TEST : active, args);
     }
 
     private static void composeWith(Profile profile, String... args) {
+        composeOutput(profile, args);
+    }
+
+    private static String composeOutput(Profile profile, String... args) {
         List<String> all = new java.util.ArrayList<>(List.of("-f", "docker-compose.yml"));
         profile.overlays.forEach(o -> all.addAll(List.of("-f", o)));
         all.addAll(List.of(args));
-        compose(all.toArray(String[]::new));
+        return compose(all.toArray(String[]::new));
     }
 
     private static String runningProfile() {
@@ -228,7 +290,7 @@ final class Stack {
 
     // ---- docker compose -------------------------------------------------------------------
 
-    static void compose(String... args) {
+    static String compose(String... args) {
         List<String> cmd = new java.util.ArrayList<>(List.of("docker", "compose", "--env-file", ".env"));
         cmd.addAll(List.of(args));
         try {
@@ -237,6 +299,7 @@ final class Stack {
             if (p.waitFor() != 0) {
                 throw new IllegalStateException(String.join(" ", cmd) + " failed:\n" + out);
             }
+            return out;
         } catch (IllegalStateException e) {
             throw e;
         } catch (Exception e) {
